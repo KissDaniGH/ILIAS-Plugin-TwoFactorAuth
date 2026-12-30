@@ -109,7 +109,7 @@ location ~* ^/Customizing/global/plugins/Services/UIComponent/UserInterfaceHook/
 ```
 *(Prepend your subfolder path if ILIAS is not served from `/`, e.g. `^/ilias/Customizing/...`.)*
 
-**Apache:** create `TwoFactorAuth/.htaccess` (requires `AllowOverride All` or `Limit`):
+**Apache:**
 ```apache
 RedirectMatch 404 "(?i)^/Customizing/global/plugins/Services/UIComponent/UserInterfaceHook/TwoFactorAuth/"
 ```
