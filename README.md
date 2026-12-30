@@ -4,6 +4,7 @@ A Two-Factor Authentication (2FA) `UserInterfaceHook` (`uihk`) plugin for **ILIA
 
 If you like it, buy me a coffee: https://buymeacoffee.com/KissDani
 
+For more information visit: https://ilias.hu/go/to/2FA
 ---
 
 ## Key Features
