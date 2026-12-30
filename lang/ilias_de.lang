@@ -1,0 +1,140 @@
+// <!-- language file start -->
+auth_mode_local#:#ILIAS-Authentifizierung (local)
+back_to_settings#:#Zurück
+cancel_and_logout#:#Abbrechen und abmelden
+cfg_active_users_count#:#Anzahl der Benutzer mit aktivem 2FA
+cfg_allow_email_otp#:#E-Mail-Einmalcode (OTP) als Fallback erlauben
+cfg_allowed_auth_types#:#Erlaubte Authentifizierungstypen
+cfg_auth_type_filter#:#2FA nach Authentifizierungstyp aktivieren
+cfg_bypass_btn#:#Bypass-Code (15 Min.)
+cfg_bypass_generated_title#:#Einmaliger Helpdesk-Bypass-Code
+cfg_bypass_ttl_hint#:#15 Minuten gültig, einmalig verwendbar
+cfg_col_actions#:#Aktionen
+cfg_col_auth_type#:#Authentifizierungstyp
+cfg_col_lock#:#Sperre
+cfg_col_login#:#Benutzername
+cfg_col_name#:#Name
+cfg_col_status#:#2FA-Status
+cfg_confirm_user_reset#:#Möchten Sie wirklich alle 2FA-Einstellungen für den Benutzer '%s' löschen?
+cfg_enable_file_logging#:#Sicherheitsereignisse in Datei protokollieren
+cfg_enabled#:#2FA global aktivieren
+cfg_enforced_auth_types#:#Authentifizierungstyp:
+cfg_enforced_roles#:#Globale Rollen:
+cfg_err_form_invalid#:#Bitte überprüfen Sie die markierten Eingabefelder.
+cfg_err_log_path_not_writable#:#Die angegebene Logdatei oder ihr übergeordnetes Verzeichnis existiert nicht oder ist für den Webserver nicht beschreibbar.
+cfg_err_log_path_required#:#Bitte geben Sie einen gültigen Pfad zur Logdatei ein (z. B. /var/log/ilias/twofa.log).
+cfg_issuer#:#Ausstellername (für die Authenticator-App)
+cfg_locked_sec#:#Gesperrt (%d Sek.)
+cfg_lockout_seconds#:#Sperrdauer (Sekunden)
+cfg_log_file_path#:#Vollständiger Pfad zur Logdatei
+cfg_log_file_path_info#:#Empfohlen: ein absoluter Pfad außerhalb des Webroot-Verzeichnisses (z. B. /var/log/ilias/twofa.log), der für PHP/Webserver beschreibbar ist.
+cfg_auth_filter_all#:#Für alle Authentifizierungstypen aktiviert
+cfg_auth_filter_selected#:#Nur für ausgewählte Authentifizierungstypen aktiviert (für andere deaktiviert, z. B. SSO)
+cfg_max_attempts#:#Maximale Fehlversuche vor Sperrung
+cfg_mode#:#Verbindlichkeit innerhalb der erlaubten Authentifizierungstypen
+cfg_mode_all#:#Verpflichtend (für alle Benutzer innerhalb der erlaubten Authentifizierungstypen)
+cfg_mode_optional#:#Optional (Benutzer können 2FA innerhalb der erlaubten Authentifizierungstypen selbst aktivieren/deaktivieren)
+cfg_mode_roles_or_login#:#Verpflichtend für ausgewählte Rollen und/oder Authentifizierungstypen, optional für andere
+cfg_msg_unlocked#:#Sperre aufgehoben.
+cfg_msg_user_reset_ok_generic#:#Die 2FA-Einstellungen des Benutzers wurden zurückgesetzt.
+cfg_no_users_found#:#Keine Ergebnisse gefunden.
+cfg_save#:#Speichern
+cfg_search_btn#:#Suchen
+cfg_send_security_emails#:#Sicherheitsbenachrichtigungen per E-Mail senden (Aktivierung/Deaktivierung, Wiederherstellungscode, Sperre)
+cfg_tab_settings#:#Einstellungen
+cfg_tab_users#:#Benutzer-2FA-Verwaltung
+cfg_title#:#Einstellungen für die Zwei-Faktor-Authentifizierung (2FA)
+cfg_trusted_device_days#:#Vertrauenswürdiges Gerät merken (Tage, 0 = deaktiviert)
+cfg_unlock_btn#:#Entsperren
+cfg_user_reset_btn#:#2FA zurücksetzen
+cfg_user_search_label#:#Suche (Benutzername, Name, E-Mail oder Authentifizierungstyp)
+cfg_user_search_title#:#Benutzer filtern
+cfg_whitelist_badge#:#Whitelist
+cfg_whitelist_logins#:#Ausnahmeliste (Whitelist): ausgenommene Benutzernamen
+cfg_whitelist_logins_info#:#Geben Sie Benutzernamen (zeilenweise oder kommagetrennt) ein, die vollständig von 2FA ausgenommen sind (keine Code-Abfrage und kein 2FA-Menüpunkt).
+cfg_whitelist_roles#:#Ausnahmeliste (Whitelist): ausgenommene globale Rollen
+cfg_whitelist_roles_info#:#Benutzer in ausgewählten Rollen sind vollständig von 2FA ausgenommen (keine Code-Abfrage und kein 2FA-Menüpunkt).
+challenge_desc#:#Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App oder einen Wiederherstellungscode ein.
+challenge_form_title#:#Zweiten Faktor bestätigen
+challenge_title#:#Zwei-Faktor-Authentifizierung
+confirm_setup_btn#:#2FA aktivieren
+dev_col_action#:#Aktion
+dev_col_browser#:#Browser
+dev_col_expires#:#Ablauf
+dev_col_ip#:#IP
+dev_current_badge#:#Aktuell
+dev_revoke_all_btn#:#Alle Geräte widerrufen
+dev_revoke_btn#:#Widerrufen
+disable_btn#:#2FA deaktivieren
+email_otp_body#:#Ihr einmaliger Anmeldecode lautet: %s (5 Minuten gültig).
+email_otp_subject#:#ILIAS Einmal-Anmeldecode
+enable_btn#:#2FA aktivieren
+err_auth_type_disabled#:#Die Zwei-Faktor-Authentifizierung ist für Ihren aktuellen Authentifizierungstyp (%s) deaktiviert.
+err_email_otp_cooldown#:#Ein neuer E-Mail-Code kann in %d Sekunden angefordert werden.
+err_email_otp_disabled#:#E-Mail-OTP ist deaktiviert oder es ist keine E-Mail-Adresse hinterlegt.
+err_email_otp_hourly_limit#:#Stündliches E-Mail-Limit erreicht. Bitte versuchen Sie es in %d Sekunden erneut.
+err_invalid_code#:#Ungültiger oder abgelaufener Bestätigungscode.
+err_locked_out#:#Zu viele Fehlversuche. Bitte versuchen Sie es in %d Sekunden erneut.
+err_mail_external_disabled#:#Der Versand externer E-Mails (mail_allow_external) ist in den ILIAS-Systemeinstellungen deaktiviert.
+err_mail_send_failed#:#E-Mail konnte nicht gesendet werden. Prüfen Sie die ILIAS-SMTP-/E-Mail-Einstellungen und die Datei ilias.log.
+err_mandatory_cannot_disable#:#2FA ist aufgrund Ihrer Rolle oder der Systemrichtlinie verpflichtend und kann nicht deaktiviert werden.
+err_whitelisted_disabled#:#Ihr ILIAS-Konto (oder Ihre Rolle) steht auf der Ausnahmeliste, daher ist die Zwei-Faktor-Authentifizierung deaktiviert.
+login_mail_failed_body#:#Hallo {login},\n\njemand hat Ihre primären Anmeldedaten (Passwort/SSO) erfolgreich eingegeben, jedoch einen falschen 2FA-Code verwendet, sodass die Zwei-Faktor-Authentifizierung die Anmeldung blockiert hat.\nZeitpunkt: {time}\nIP-Adresse: {ip}\nBrowser: {browser}\n\nFalls Sie das nicht waren, ändern Sie bitte sofort Ihr Passwort!
+login_mail_failed_subject#:#ILIAS Warnung: Fehlgeschlagener 2FA-Versuch
+login_mail_success_body#:#Hallo {login},\n\nes erfolgte eine erfolgreiche Anmeldung an Ihrem Konto.\nZeitpunkt: {time}\nIP-Adresse: {ip}\nBrowser: {browser}\n\nFalls Sie sich nicht angemeldet haben, ändern Sie bitte sofort Ihr Passwort und überprüfen Sie Ihre 2FA-Einstellungen!
+login_mail_success_subject#:#ILIAS Hinweis: Erfolgreiche Anmeldung
+msg_all_devices_revoked#:#Alle vertrauenswürdigen Geräte wurden widerrufen.
+msg_bypass_used#:#Einmaliger Administrator-Bypass-Code akzeptiert.
+msg_config_saved#:#Einstellungen gespeichert.
+msg_device_revoked#:#Das vertrauenswürdige Gerät wurde erfolgreich widerrufen.
+msg_disabled#:#Zwei-Faktor-Authentifizierung deaktiviert.
+msg_email_otp_sent#:#Ein Einmalcode wurde an die E-Mail-Adresse Ihres ILIAS-Kontos gesendet.
+msg_recovery_regenerated#:#Neue Wiederherstellungscodes erfolgreich generiert.
+msg_recovery_used#:#Wiederherstellungscode akzeptiert. Bitte generieren Sie in den 2FA-Einstellungen neue Codes.
+msg_setup_success#:#Die Zwei-Faktor-Authentifizierung wurde erfolgreich aktiviert.
+notify_form_title#:#E-Mail-Benachrichtigungen bei Anmeldung
+notify_login_failed_info#:#Sendet eine Warnung, wenn jemand Ihr Passwort/SSO überwindet, aber einen falschen 2FA-Code eingibt. (Falsche Passwörter auf der Anmeldeseite können nicht gemeldet werden.)
+notify_login_failed_label#:#Bei fehlgeschlagenen 2FA-Versuchen benachrichtigen
+notify_login_success_info#:#Sendet eine E-Mail bei jeder erfolgreichen Anmeldung an Ihrem Konto (nach 2FA oder ohne 2FA).
+notify_login_success_label#:#Bei jeder erfolgreichen Anmeldung benachrichtigen
+notify_no_email_hint#:#Für Anmeldebenachrichtigungen sind eine gültige E-Mail-Adresse im Konto sowie der aktivierte externe E-Mail-Versand erforderlich.
+notify_save_btn#:#Benachrichtigungen speichern
+notify_saved_msg#:#Benachrichtigungseinstellungen gespeichert.
+otp_code_info#:#6-stelliger TOTP-Code, E-Mail-Code (falls aktiviert), einmaliger Wiederherstellungscode oder Administrator-Bypass-Code.
+otp_code_label#:#Bestätigungscode
+recovery_download_txt_btn#:#Codes herunterladen (.txt)
+recovery_save_warning#:#Bewahren Sie diese Wiederherstellungscodes an einem sicheren Ort auf! Sie werden nicht erneut angezeigt:
+recovery_txt_header#:#ILIAS 2FA-Wiederherstellungscodes (%s)
+regen_recovery_btn#:#Neue Wiederherstellungscodes generieren
+remember_device_label#:#Dieses Gerät für %d Tage merken
+sec_mail_admin_reset_body#:#Hallo {login},\n\nein Systemadministrator hat Ihre 2FA-Einstellungen zurückgesetzt.\nZeitpunkt: {time}\n\nFalls Sie dies nicht angefordert haben, wenden Sie sich bitte umgehend an den Support!
+sec_mail_admin_reset_subject#:#ILIAS Sicherheitshinweis: 2FA zurückgesetzt
+sec_mail_disabled_body#:#Hallo {login},\n\ndie Zwei-Faktor-Authentifizierung (2FA) wurde für Ihr Konto deaktiviert.\nZeitpunkt: {time}\nIP-Adresse: {ip}\n\nFalls Sie diese Aktion nicht selbst durchgeführt haben, ändern Sie bitte sofort Ihr Passwort und kontaktieren Sie einen Administrator!
+sec_mail_disabled_subject#:#ILIAS Sicherheitshinweis: 2FA deaktiviert
+sec_mail_enabled_body#:#Hallo {login},\n\ndie Zwei-Faktor-Authentifizierung (2FA) wurde für Ihr Konto aktiviert.\nZeitpunkt: {time}\nIP-Adresse: {ip}\n\nFalls Sie diese Aktion nicht selbst durchgeführt haben, ändern Sie bitte sofort Ihr Passwort und kontaktieren Sie einen Administrator!
+sec_mail_enabled_subject#:#ILIAS Sicherheitshinweis: 2FA aktiviert
+sec_mail_locked_body#:#Hallo {login},\n\naufgrund zu vieler fehlgeschlagener 2FA-Versuche wurde Ihre Anmeldung vorübergehend für {seconds} Sekunden gesperrt.\nZeitpunkt: {time}\nIP-Adresse: {ip}\n\nFalls Sie dies nicht waren, ändern Sie bitte schnellstmöglich Ihr Passwort!
+sec_mail_locked_subject#:#ILIAS Sicherheitshinweis: Konto vorübergehend gesperrt
+sec_mail_recovery_body#:#Hallo {login},\n\nfür die Anmeldung an Ihrem Konto wurde ein einmaliger Wiederherstellungscode verwendet.\nZeitpunkt: {time}\nIP-Adresse: {ip}\nVerbleibende Wiederherstellungscodes: {remaining}\n\nFalls Sie das nicht waren, ändern Sie bitte sofort Ihr Passwort und kontaktieren Sie einen Administrator!
+sec_mail_recovery_regen_body#:#Hallo {login},\n\nfür Ihr Konto wurden {count} neue einmalige Wiederherstellungscodes generiert (bisherige Codes sind nun ungültig).\nZeitpunkt: {time}\nIP-Adresse: {ip}\n\nFalls Sie diese Aktion nicht selbst durchgeführt haben, ändern Sie bitte sofort Ihr Passwort und kontaktieren Sie einen Administrator!
+sec_mail_recovery_regen_subject#:#ILIAS Sicherheitshinweis: Neue Wiederherstellungscodes generiert
+sec_mail_recovery_subject#:#ILIAS Sicherheitshinweis: Wiederherstellungscode verwendet
+send_email_otp_btn#:#Einmalcode per E-Mail senden
+settings_title#:#Einstellungen für die Zwei-Faktor-Authentifizierung
+setup_confirm_title#:#Aktivierung bestätigen
+setup_desc#:#Fügen Sie den geheimen Schlüssel zu Ihrer Authenticator-App hinzu (z. B. Google/Microsoft Authenticator) und bestätigen Sie mit einem Code.
+setup_manual_hint#:#Fügen Sie den folgenden geheimen Schlüssel als zeitbasiertes (TOTP) Konto in Ihrer Authenticator-App hinzu:
+setup_qr_hint#:#Scannen Sie diesen QR-Code mit Ihrer Authenticator-App (z. B. Google/Microsoft Authenticator):
+setup_qr_missing#:#Bitte wenden Sie sich an den Betreiber, um den QR-Code anzuzeigen, oder geben Sie den folgenden geheimen Schlüssel manuell ein.
+setup_secret_label#:#Geheimer Schlüssel (Base32)
+setup_title#:#Zwei-Faktor-Authentifizierung (2FA) einrichten
+status_disabled#:#Deaktiviert
+status_enabled#:#Aktiviert
+status_label#:#Status
+tab_twofa#:#Zwei-Faktor-Auth (2FA)
+totp_code_label#:#6-stelliger Code aus der App
+totp_confirm_title#:#Aktion mit aktuellem TOTP-Code bestätigen
+trusted_devices_empty#:#Keine gespeicherten Geräte vorhanden.
+trusted_devices_title#:#Vertrauenswürdige Browser / Geräte
+unused_recovery_label#:#Unbenutzte Wiederherstellungscodes
+verify_btn#:#Überprüfen

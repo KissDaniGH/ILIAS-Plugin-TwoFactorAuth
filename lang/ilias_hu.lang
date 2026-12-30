@@ -1,0 +1,140 @@
+// <!-- language file start -->
+auth_mode_local#:#ILIAS-hitelesítés (local)
+back_to_settings#:#Vissza
+cancel_and_logout#:#Mégse és kijelentkezés
+cfg_active_users_count#:#Aktív 2FA-val rendelkező felhasználók száma
+cfg_allow_email_otp#:#E-mail alapú egyszeri kód (OTP) engedélyezése tartalékként
+cfg_allowed_auth_types#:#Engedélyezett hitelesítési módok
+cfg_auth_type_filter#:#2FA engedélyezése hitelesítési mód szerint
+cfg_bypass_btn#:#Bypass kód (15p)
+cfg_bypass_generated_title#:#Egyszeri Helpdesk Bypass kód
+cfg_bypass_ttl_hint#:#15 percig érvényes, egyszer használható
+cfg_col_actions#:#Műveletek
+cfg_col_auth_type#:#Hitelesítés típusa
+cfg_col_lock#:#Zárolás
+cfg_col_login#:#Felhasználónév
+cfg_col_name#:#Név
+cfg_col_status#:#2FA állapot
+cfg_confirm_user_reset#:#Biztos, hogy törli ‘%s’ felhasználó összes 2FA beállítását?
+cfg_enable_file_logging#:#Biztonsági események naplózása fájlba
+cfg_enabled#:#2FA engedélyezése globálisan
+cfg_enforced_auth_types#:#Hitelesítés módja:
+cfg_enforced_roles#:#Globális szerepkör:
+cfg_err_form_invalid#:#Kérjük, ellenőrizze a megadott mezőket.
+cfg_err_log_path_not_writable#:#A megadott log fájl vagy annak könyvtára nem létezik / nem írható a webszerver számára.
+cfg_err_log_path_required#:#Adjon meg egy érvényes log fájl útvonalat (pl. /var/log/ilias/twofa.log).
+cfg_issuer#:#Kibocsátó neve (Authenticator alkalmazáshoz)
+cfg_locked_sec#:#Zárolva (%d mp)
+cfg_lockout_seconds#:#Zárolás időtartama (másodperc)
+cfg_log_file_path#:#Log fájl teljes útvonala
+cfg_log_file_path_info#:#Ajánlott a webszerver gyökérkönyvtárán kívüli abszolút útvonal (pl. /var/log/ilias/twofa.log), amely írható a PHP/webszerver számára.
+cfg_auth_filter_all#:#Minden hitelesítési módnál engedélyezve
+cfg_auth_filter_selected#:#Csak a kiválasztott hitelesítési módoknál engedélyezve (a többinél kikapcsolva, pl. SSO)
+cfg_max_attempts#:#Maximum sikertelen próbálkozás zárolás előtt
+cfg_mode#:#Az engedélyezett hitelesítési módokon belüli kötelezőség
+cfg_mode_all#:#Kötelező (az engedélyezett hitelesítési módokon belül minden felhasználónak)
+cfg_mode_optional#:#Opcionális (az engedélyezett hitelesítési módokon belül a felhasználók saját maguk kapcsolhatják be/ki)
+cfg_mode_roles_or_login#:#Kötelező a kiválasztott szerepköröknek és/vagy hitelesítési módoknak, a többieknek opcionális
+cfg_msg_unlocked#:#Zárolás feloldva.
+cfg_msg_user_reset_ok_generic#:#A felhasználó 2FA beállításai törölve lettek.
+cfg_no_users_found#:#Nincs találat.
+cfg_save#:#Mentés
+cfg_search_btn#:#Keresés
+cfg_send_security_emails#:#Biztonsági értesítő e-mailek küldése (be-/kikapcsolás, helyreállító kód, zárolás)
+cfg_tab_settings#:#Beállítások
+cfg_tab_users#:#Felhasználói 2FA kezelése
+cfg_title#:#Kétlépcsős azonosítás (2FA) beállításai
+cfg_trusted_device_days#:#Megbízható eszköz megjegyzése (nap, 0 = kikapcsolva)
+cfg_unlock_btn#:#Zárolás feloldása
+cfg_user_reset_btn#:#2FA törlése
+cfg_user_search_label#:#Keresés (felhasználónév, név, e-mail vagy hitelesítés típusa)
+cfg_user_search_title#:#Felhasználók szűrése
+cfg_whitelist_badge#:#Whitelist
+cfg_whitelist_logins#:#Kivétel-lista (Whitelist): mentesített felhasználónevek
+cfg_whitelist_logins_info#:#Soronként vagy vesszővel elválasztva adja meg azokat a felhasználóneveket, akik teljesen mentesülnek a 2FA alól (nem kér kódot és a 2FA menüpont sem látszik náluk).
+cfg_whitelist_roles#:#Kivétel-lista (Whitelist): mentesített globális szerepkörök
+cfg_whitelist_roles_info#:#Az itt kiválasztott szerepkörök teljesen mentesülnek a 2FA alól (nem kér kódot és a 2FA menüpont sem látszik náluk).
+challenge_desc#:#Adja meg a hitelesítő alkalmazás által generált 6 jegyű kódot vagy egy helyreállító kódot.
+challenge_form_title#:#Második faktor ellenőrzése
+challenge_title#:#Kétlépcsős azonosítás
+confirm_setup_btn#:#2FA engedélyezése
+dev_col_action#:#Művelet
+dev_col_browser#:#Böngésző
+dev_col_expires#:#Lejárat
+dev_col_ip#:#IP
+dev_current_badge#:#Jelenlegi
+dev_revoke_all_btn#:#Összes eszköz visszavonása
+dev_revoke_btn#:#Visszavonás
+disable_btn#:#2FA kikapcsolása
+email_otp_body#:#Az egyszeri belépési kódja: %s (5 percig érvényes).
+email_otp_subject#:#ILIAS egyszeri belépési kód
+enable_btn#:#2FA bekapcsolása
+err_auth_type_disabled#:#A jelenlegi hitelesítési módjánál (%s) a kétlépcsős azonosítás ki van kapcsolva.
+err_email_otp_cooldown#:#Új e-mail kód %d másodperc múlva kérhető.
+err_email_otp_disabled#:#Az e-mail alapú OTP nincs engedélyezve vagy nincs e-mail címe.
+err_email_otp_hourly_limit#:#Elérte az óránkénti e-mail küldési limitet. Próbálja újra %d másodperc múlva.
+err_invalid_code#:#Érvénytelen vagy lejárt ellenőrző kód.
+err_locked_out#:#Túl sok sikertelen próbálkozás. Próbálja újra %d másodperc múlva.
+err_mail_external_disabled#:#Az ILIAS rendszerbeállításaiban nincs engedélyezve a külső e-mailek küldése (mail_allow_external).
+err_mail_send_failed#:#Az e-mail elküldése sikertelen volt. Ellenőrizze az ILIAS SMTP/levelezési beállításait és az ilias.log fájlt.
+err_mandatory_cannot_disable#:#A szerepköre vagy a rendszerbeállítás alapján a 2FA kötelező, ezért nem kapcsolható ki.
+err_whitelisted_disabled#:#ILIAS-fiókja (vagy szerepköre) kivétel-listán szerepel, ezért a kétlépcsős azonosítása ki van kapcsolva.
+login_mail_failed_body#:#Kedves {login}!\n\nValaki sikeresen megadta az elsődleges belépési adatait (jelszó/SSO), de hibás 2FA kódot írt be, így a kétlépcsős azonosítás megakadályozta a belépést.\nIdőpont: {time}\nIP-cím: {ip}\nBöngésző: {browser}\n\nHa nem Ön volt, azonnal változtasson jelszót!
+login_mail_failed_subject#:#ILIAS figyelmeztetés: sikertelen 2FA próbálkozás
+login_mail_success_body#:#Kedves {login}!\n\nSikeres bejelentkezés történt a fiókjába.\nIdőpont: {time}\nIP-cím: {ip}\nBöngésző: {browser}\n\nHa nem Ön lépett be, azonnal változtasson jelszót és ellenőrizze a 2FA beállításait!
+login_mail_success_subject#:#ILIAS értesítés: sikeres bejelentkezés
+msg_all_devices_revoked#:#Minden megbízható eszköz visszavonva.
+msg_bypass_used#:#Adminisztrátori egyszeri áthidaló kód elfogadva.
+msg_config_saved#:#Beállítások elmentve.
+msg_device_revoked#:#A megbízható eszközt sikeresen visszavonta.
+msg_disabled#:#A kétlépcsős azonosítás kikapcsolva.
+msg_email_otp_sent#:#Az egyszeri kódot elküldtük az ILIAS-fiókjához tartozó e-mail címre.
+msg_recovery_regenerated#:#Új helyreállító kódok sikeresen legenerálva.
+msg_recovery_used#:#Helyreállító kód elfogadva. Érdemes újakat generálnia a 2FA beállításokban.
+msg_setup_success#:#A kétlépcsős azonosítást sikeresen aktiválta.
+notify_form_title#:#Bejelentkezési e-mail értesítések
+notify_login_failed_info#:#Figyelmeztetést küld, ha valaki jó jelszóval eljut a 2FA-ig, de hibás kódot ad meg. (A belépőképernyőn elrontott jelszavakról nem küld értesítést.)
+notify_login_failed_label#:#Értesítés sikertelen 2FA próbálkozásról
+notify_login_success_info#:#E-mailt küld, amikor sikeresen belép a fiókjába (2FA után vagy 2FA nélküli belépésnél).
+notify_login_success_label#:#Értesítés minden sikeres bejelentkezésről
+notify_no_email_hint#:#A belépési e-mail értesítésekhez érvényes e-mail cím és engedélyezett rendszer-levelezés szükséges.
+notify_save_btn#:#Értesítések mentése
+notify_saved_msg#:#Értesítési beállítások elmentve.
+otp_code_info#:#6 jegyű TOTP kód, e-mail kód (ha engedélyezett), egyszer használatos helyreállító kód vagy adminisztrátori bypass kód.
+otp_code_label#:#Ellenőrző kód
+recovery_download_txt_btn#:#Kódok letöltése (.txt)
+recovery_save_warning#:#Mentse el biztonságos helyre az alábbi helyreállító kódokat! Később nem jeleníthetők meg újra:
+recovery_txt_header#:#ILIAS 2FA helyreállító kódok (%s)
+regen_recovery_btn#:#Új helyreállító kódok generálása
+remember_device_label#:#Eszköz megjegyzése %d napig
+sec_mail_admin_reset_body#:#Kedves {login}!\n\nEgy rendszeradminisztrátor törölte (alaphelyzetbe állította) a 2FA beállításait.\nIdőpont: {time}\n\nHa nem Ön kérte ezt, azonnal lépjen kapcsolatba az ügyfélszolgálattal!
+sec_mail_admin_reset_subject#:#ILIAS biztonsági értesítés: 2FA alaphelyzetbe állítva
+sec_mail_disabled_body#:#Kedves {login}!\n\nA kétlépcsős azonosítás (2FA) kikapcsolásra került a fiókjában.\nIdőpont: {time}\nIP-cím: {ip}\n\nHa nem Ön végezte ezt a műveletet, azonnal változtasson jelszót és lépjen kapcsolatba az adminisztrátorral!
+sec_mail_disabled_subject#:#ILIAS biztonsági értesítés: 2FA kikapcsolva
+sec_mail_enabled_body#:#Kedves {login}!\n\nA kétlépcsős azonosítás (2FA) bekapcsolásra került a fiókjában.\nIdőpont: {time}\nIP-cím: {ip}\n\nHa nem Ön végezte ezt a műveletet, azonnal változtasson jelszót és lépjen kapcsolatba az adminisztrátorral!
+sec_mail_enabled_subject#:#ILIAS biztonsági értesítés: 2FA bekapcsolva
+sec_mail_locked_body#:#Kedves {login}!\n\nTúl sok sikertelen 2FA kód próbálkozás miatt a belépés {seconds} másodpercre zárolásra került.\nIdőpont: {time}\nIP-cím: {ip}\n\nHa nem Ön próbált belépni, mielőbb változtasson jelszót!
+sec_mail_locked_subject#:#ILIAS biztonsági értesítés: fiók ideiglenesen zárolva
+sec_mail_recovery_body#:#Kedves {login}!\n\nEgy egyszer használatos helyreállító kóddal léptek be a fiókjába.\nIdőpont: {time}\nIP-cím: {ip}\nFennmaradó helyreállító kódok száma: {remaining}\n\nHa nem Ön volt, azonnal változtasson jelszót és lépjen kapcsolatba az adminisztrátorral!
+sec_mail_recovery_regen_body#:#Kedves {login}!\n\nA fiókjában {count} db új egyszer használatos helyreállító kód került legenerálásra (a korábbi kódok érvénytelenné váltak).\nIdőpont: {time}\nIP-cím: {ip}\n\nHa nem Ön végezte ezt a műveletet, azonnal változtasson jelszót és lépjen kapcsolatba az adminisztrátorral!
+sec_mail_recovery_regen_subject#:#ILIAS biztonsági értesítés: új helyreállító kódok generálva
+sec_mail_recovery_subject#:#ILIAS biztonsági értesítés: helyreállító kód felhasználva
+send_email_otp_btn#:#Egyszeri kód küldése e-mailben
+settings_title#:#Kétlépcsős azonosítás beállításai
+setup_confirm_title#:#Aktiválás megerősítése
+setup_desc#:#Adja hozzá a kulcsot a hitelesítő alkalmazásához (pl. Google/Microsoft Authenticator), majd erősítse meg egy kóddal.
+setup_manual_hint#:#Vegye fel az alábbi titkos kulcsot időalapú (TOTP) fiókként a hitelesítő alkalmazásában:
+setup_qr_hint#:#Olvassa be a QR-kódot a hitelesítő alkalmazásával (pl. Google/Microsoft Authenticator):
+setup_qr_missing#:#A QR-kód megjelenítéséhez keresse az üzemeltetőt, vagy adja meg kézzel az alábbi titkos kulcsot.
+setup_secret_label#:#Titkos kulcs (Base32)
+setup_title#:#Kétlépcsős azonosítás (2FA) beállítása
+status_disabled#:#Kikapcsolva
+status_enabled#:#Bekapcsolva
+status_label#:#Állapot
+tab_twofa#:#Kétlépcsős azonosítás (2FA)
+totp_code_label#:#6 jegyű kód az alkalmazásból
+totp_confirm_title#:#Művelet megerősítése aktuális TOTP kóddal
+trusted_devices_empty#:#Nincs megjegyzett eszköz.
+trusted_devices_title#:#Megbízható böngészők / eszközök
+unused_recovery_label#:#Felhasználatlan helyreállító kódok száma
+verify_btn#:#Ellenőrzés

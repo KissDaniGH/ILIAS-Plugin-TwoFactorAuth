@@ -1,0 +1,140 @@
+// <!-- language file start -->
+auth_mode_local#:#ILIAS Authentication (local)
+back_to_settings#:#Back
+cancel_and_logout#:#Cancel and logout
+cfg_active_users_count#:#Users with active 2FA
+cfg_allow_email_otp#:#Allow E-mail OTP as fallback
+cfg_allowed_auth_types#:#Allowed authentication types
+cfg_auth_type_filter#:#Enable 2FA by authentication type
+cfg_bypass_btn#:#Bypass code (15m)
+cfg_bypass_generated_title#:#One-Time Helpdesk Bypass Code
+cfg_bypass_ttl_hint#:#Valid for 15 minutes, single use
+cfg_col_actions#:#Actions
+cfg_col_auth_type#:#Authentication Type
+cfg_col_lock#:#Lockout
+cfg_col_login#:#Username
+cfg_col_name#:#Name
+cfg_col_status#:#2FA Status
+cfg_confirm_user_reset#:#Are you sure you want to delete all 2FA settings for user '%s'?
+cfg_enable_file_logging#:#Log security events to file
+cfg_enabled#:#Enable 2FA globally
+cfg_enforced_auth_types#:#Authentication type:
+cfg_enforced_roles#:#Global roles:
+cfg_err_form_invalid#:#Please check the highlighted input fields.
+cfg_err_log_path_not_writable#:#The specified log file or its parent directory does not exist or is not writable by the web server.
+cfg_err_log_path_required#:#Please enter a valid log file path (e.g. /var/log/ilias/twofa.log).
+cfg_issuer#:#Issuer name (for Authenticator app)
+cfg_locked_sec#:#Locked (%d s)
+cfg_lockout_seconds#:#Lockout duration (seconds)
+cfg_log_file_path#:#Full path to log file
+cfg_log_file_path_info#:#Recommended: an absolute path outside the web root (e.g. /var/log/ilias/twofa.log) writable by PHP/web server.
+cfg_auth_filter_all#:#Enabled for all authentication types
+cfg_auth_filter_selected#:#Enabled only for selected authentication types (disabled for others, e.g. SSO)
+cfg_max_attempts#:#Max failed attempts before lockout
+cfg_mode#:#Enforcement within allowed authentication types
+cfg_mode_all#:#Mandatory (for all users within allowed authentication types)
+cfg_mode_optional#:#Optional (users can enable/disable 2FA themselves within allowed authentication types)
+cfg_mode_roles_or_login#:#Mandatory for selected roles and/or authentication types, optional for others
+cfg_msg_unlocked#:#Lockout cleared.
+cfg_msg_user_reset_ok_generic#:#User 2FA settings have been reset.
+cfg_no_users_found#:#No users found.
+cfg_save#:#Save
+cfg_search_btn#:#Search
+cfg_send_security_emails#:#Send security notification e-mails (enable/disable, recovery code, lockout)
+cfg_tab_settings#:#Settings
+cfg_tab_users#:#User 2FA Management
+cfg_title#:#Two-Factor Authentication (2FA) Settings
+cfg_trusted_device_days#:#Remember trusted device (days, 0 = disabled)
+cfg_unlock_btn#:#Unlock
+cfg_user_reset_btn#:#Reset 2FA
+cfg_user_search_label#:#Search (username, name, e-mail or authentication type)
+cfg_user_search_title#:#Filter Users
+cfg_whitelist_badge#:#Whitelist
+cfg_whitelist_logins#:#Whitelist: exempted usernames
+cfg_whitelist_logins_info#:#Enter usernames (separated by commas or new lines) that are completely exempt from 2FA (no code prompt and no 2FA menu item).
+cfg_whitelist_roles#:#Whitelist: exempted global roles
+cfg_whitelist_roles_info#:#Users in any selected role are completely exempt from 2FA (no code prompt and no 2FA menu item).
+challenge_desc#:#Enter the 6-digit code from your authenticator app or a recovery code.
+challenge_form_title#:#Verify Second Factor
+challenge_title#:#Two-Factor Authentication
+confirm_setup_btn#:#Enable 2FA
+dev_col_action#:#Action
+dev_col_browser#:#Browser
+dev_col_expires#:#Expires
+dev_col_ip#:#IP
+dev_current_badge#:#Current
+dev_revoke_all_btn#:#Revoke all devices
+dev_revoke_btn#:#Revoke
+disable_btn#:#Disable 2FA
+email_otp_body#:#Your one-time login code is: %s (valid for 5 minutes).
+email_otp_subject#:#ILIAS one-time login code
+enable_btn#:#Enable 2FA
+err_auth_type_disabled#:#Two-factor authentication is disabled for your current authentication type (%s).
+err_email_otp_cooldown#:#A new e-mail code can be requested in %d seconds.
+err_email_otp_disabled#:#E-mail OTP is disabled or no e-mail address is set.
+err_email_otp_hourly_limit#:#Hourly e-mail limit reached. Try again in %d seconds.
+err_invalid_code#:#Invalid or expired verification code.
+err_locked_out#:#Too many failed attempts. Try again in %d seconds.
+err_mail_external_disabled#:#External e-mail sending (mail_allow_external) is disabled in ILIAS system settings.
+err_mail_send_failed#:#Failed to send e-mail. Check ILIAS SMTP/mail settings and ilias.log.
+err_mandatory_cannot_disable#:#2FA is mandatory for your role or system policy and cannot be disabled.
+err_whitelisted_disabled#:#Your ILIAS account (or role) is on the whitelist, so two-factor authentication is disabled.
+login_mail_failed_body#:#Hello {login},\n\nSomeone passed your primary login (password/SSO) but entered an invalid 2FA code, so two-factor authentication blocked the sign-in.\nTime: {time}\nIP address: {ip}\nBrowser: {browser}\n\nIf this was not you, change your password immediately!
+login_mail_failed_subject#:#ILIAS Warning: Failed 2FA Attempt
+login_mail_success_body#:#Hello {login},\n\nA successful sign-in to your account occurred.\nTime: {time}\nIP address: {ip}\nBrowser: {browser}\n\nIf this was not you, change your password immediately and review your 2FA settings!
+login_mail_success_subject#:#ILIAS Notice: Successful Sign-In
+msg_all_devices_revoked#:#All trusted devices revoked.
+msg_bypass_used#:#Administrator one-time bypass code accepted.
+msg_config_saved#:#Settings saved.
+msg_device_revoked#:#Trusted device successfully revoked.
+msg_disabled#:#Two-factor authentication disabled.
+msg_email_otp_sent#:#A one-time code has been sent to the e-mail address of your ILIAS account.
+msg_recovery_regenerated#:#New recovery codes generated.
+msg_recovery_used#:#Recovery code accepted. Consider regenerating your recovery codes in the 2FA settings.
+msg_setup_success#:#Two-factor authentication has been enabled successfully.
+notify_form_title#:#Sign-In E-mail Notifications
+notify_login_failed_info#:#Sends a warning if someone passes your password/SSO and enters an invalid 2FA code. (Wrong passwords on the login page cannot be notified by this plugin.)
+notify_login_failed_label#:#Notify on failed 2FA attempts
+notify_login_success_info#:#Sends an e-mail whenever you successfully sign in to your account (after 2FA or without 2FA).
+notify_login_success_label#:#Notify on every successful sign-in
+notify_no_email_hint#:#Sign-in e-mail notifications require a valid e-mail address on your account and external mail enabled by the administrator.
+notify_save_btn#:#Save notification settings
+notify_saved_msg#:#Notification settings saved.
+otp_code_info#:#6-digit TOTP code, e-mail OTP (if enabled), single-use recovery code, or administrator bypass code.
+otp_code_label#:#Verification Code
+recovery_download_txt_btn#:#Download codes (.txt)
+recovery_save_warning#:#Save these recovery codes in a safe place! They will not be shown again:
+recovery_txt_header#:#ILIAS 2FA Recovery Codes (%s)
+regen_recovery_btn#:#Regenerate recovery codes
+remember_device_label#:#Remember this device for %d days
+sec_mail_admin_reset_body#:#Hello {login},\n\nAn administrator has reset your two-factor authentication (2FA) settings.\nTime: {time}\n\nIf you did not request this, please contact support immediately!
+sec_mail_admin_reset_subject#:#ILIAS Security Notice: 2FA Reset
+sec_mail_disabled_body#:#Hello {login},\n\nTwo-factor authentication (2FA) has been disabled on your account.\nTime: {time}\nIP address: {ip}\n\nIf you did not perform this action, change your password immediately and contact an administrator!
+sec_mail_disabled_subject#:#ILIAS Security Notice: 2FA Disabled
+sec_mail_enabled_body#:#Hello {login},\n\nTwo-factor authentication (2FA) has been enabled on your account.\nTime: {time}\nIP address: {ip}\n\nIf you did not perform this action, change your password immediately and contact an administrator!
+sec_mail_enabled_subject#:#ILIAS Security Notice: 2FA Enabled
+sec_mail_locked_body#:#Hello {login},\n\nDue to too many failed 2FA code attempts, your sign-in has been temporarily locked for {seconds} seconds.\nTime: {time}\nIP address: {ip}\n\nIf this was not you, please change your password as soon as possible!
+sec_mail_locked_subject#:#ILIAS Security Notice: Account Temporarily Locked
+sec_mail_recovery_body#:#Hello {login},\n\nA single-use recovery code was used to sign in to your account.\nTime: {time}\nIP address: {ip}\nRemaining recovery codes: {remaining}\n\nIf this was not you, change your password immediately and contact an administrator!
+sec_mail_recovery_regen_body#:#Hello {login},\n\n{count} new single-use recovery codes have been generated for your account (previous codes are now invalid).\nTime: {time}\nIP address: {ip}\n\nIf you did not perform this action, change your password immediately and contact an administrator!
+sec_mail_recovery_regen_subject#:#ILIAS Security Notice: New Recovery Codes Generated
+sec_mail_recovery_subject#:#ILIAS Security Notice: Recovery Code Used
+send_email_otp_btn#:#Send one-time code via e-mail
+settings_title#:#Two-Factor Authentication Settings
+setup_confirm_title#:#Confirm Activation
+setup_desc#:#Add the secret key to your authenticator app (e.g. Google/Microsoft Authenticator) and confirm with a code.
+setup_manual_hint#:#Add the following secret key as a time-based (TOTP) account in your authenticator app:
+setup_qr_hint#:#Scan this QR code with your authenticator app (e.g. Google/Microsoft Authenticator):
+setup_qr_missing#:#Please contact your administrator to display the QR code, or enter the secret key manually below.
+setup_secret_label#:#Secret Key (Base32)
+setup_title#:#Set up Two-Factor Authentication (2FA)
+status_disabled#:#Disabled
+status_enabled#:#Enabled
+status_label#:#Status
+tab_twofa#:#Two-Factor Auth (2FA)
+totp_code_label#:#6-digit code from app
+totp_confirm_title#:#Confirm action with current TOTP code
+trusted_devices_empty#:#No remembered devices.
+trusted_devices_title#:#Trusted Browsers / Devices
+unused_recovery_label#:#Unused recovery codes
+verify_btn#:#Verify

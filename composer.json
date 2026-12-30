@@ -1,0 +1,9 @@
+{
+    "name": "ilias-plugin/two-factor-auth",
+    "description": "Two-Factor Authentication (2FA) plugin for ILIAS",
+    "type": "project",
+    "require": {
+        "php": "^8.1",
+        "chillerlan/php-qrcode": "^5.0"
+    }
+}
