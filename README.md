@@ -2,6 +2,8 @@
 
 A Two-Factor Authentication (2FA) `UserInterfaceHook` (`uihk`) plugin for **ILIAS 8 – 13**. It works on top of any existing primary authentication method (local password, LDAP, SAML, OIDC) and provides user self-service, second-factor verification, trusted device management, authentication-type filtering, whitelist exemptions, e-mail security/sign-in notifications, file logging, automatic database cleanup, and administrative helpdesk tools.
 
+If you like it, by me a coffee: https://buymeacoffee.com/KissDani
+
 ---
 
 ## Key Features
