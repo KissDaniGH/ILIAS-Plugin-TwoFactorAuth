@@ -111,13 +111,7 @@ location ~* ^/Customizing/global/plugins/Services/UIComponent/UserInterfaceHook/
 
 **Apache:** create `TwoFactorAuth/.htaccess` (requires `AllowOverride All` or `Limit`):
 ```apache
-<IfModule mod_authz_core.c>
-    Require all denied
-</IfModule>
-<IfModule !mod_authz_core.c>
-    Order allow,deny
-    Deny from all
-</IfModule>
+RedirectMatch 404 "(?i)^/Customizing/global/plugins/Services/UIComponent/UserInterfaceHook/TwoFactorAuth/"
 ```
 
 ### 4. Activate or Update in the ILIAS Web Administration
