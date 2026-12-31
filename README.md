@@ -205,9 +205,6 @@ The plugin keeps its tables free of stale records through three layers:
 
 * Included languages: **German (`lang/ilias_de.lang`)**, **English (`lang/ilias_en.lang`)**, and **Hungarian (`lang/ilias_hu.lang`)**.
 * Plugins continue to use standard `lang/ilias_<lang>.lang` files (not `.po`/`.pot` files).
-* Format rules for plugin `.lang` files:
-  * Must start with the `// <!-- language file start -->` header line.
-  * Each entry must use the **2-column** format (`key#:#value`) — do **not** include the plugin/module prefix (`ui_uihk_twofa#:#`) at the beginning of lines.
 * Missing keys in the active language automatically fall back to English via `ilLanguageFactory::_getLanguage('en')` (and `lang/ilias_en.lang` if `'en'` is not installed in ILIAS), or finally to `ui_uihk_twofa_<key>`.
 * To update languages, modify the `.lang` files and click **Administration → Extending ILIAS → Plugins → TwoFactorAuth → Refresh Languages**.
 
