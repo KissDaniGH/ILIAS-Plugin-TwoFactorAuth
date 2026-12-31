@@ -4,11 +4,17 @@ back_to_settings#:#Back
 cancel_and_logout#:#Cancel and logout
 cfg_active_users_count#:#Users with active 2FA
 cfg_allow_email_otp#:#Allow E-mail OTP as fallback
+cfg_allow_webauthn#:#Allow biometric authentication (Fingerprint / Face ID / Passkey)
+cfg_allow_webauthn_info#:#Allows users to use mobile fingerprint/Face ID, Windows Hello, or FIDO2 keys instead of or alongside an authenticator app (requires HTTPS).
 cfg_allowed_auth_types#:#Allowed authentication types
+cfg_auth_filter_all#:#Enabled for all authentication types
+cfg_auth_filter_selected#:#Enabled only for selected authentication types (disabled for others, e.g. SSO)
 cfg_auth_type_filter#:#Enable 2FA by authentication type
 cfg_bypass_btn#:#Bypass code (15m)
 cfg_bypass_generated_title#:#One-Time Helpdesk Bypass Code
 cfg_bypass_ttl_hint#:#Valid for 15 minutes, single use
+cfg_cleanup_btn#:#Clean up expired & orphaned data
+cfg_cleanup_msg_ok#:#Database cleanup complete: %d expired/orphaned devices, %d used/orphaned recovery codes, %d orphaned/empty user rows deleted, %d expired temporary fields cleared.
 cfg_col_actions#:#Actions
 cfg_col_auth_type#:#Authentication Type
 cfg_col_lock#:#Lockout
@@ -28,8 +34,6 @@ cfg_locked_sec#:#Locked (%d s)
 cfg_lockout_seconds#:#Lockout duration (seconds)
 cfg_log_file_path#:#Full path to log file
 cfg_log_file_path_info#:#Recommended: an absolute path outside the web root (e.g. /var/log/ilias/twofa.log) writable by PHP/web server.
-cfg_auth_filter_all#:#Enabled for all authentication types
-cfg_auth_filter_selected#:#Enabled only for selected authentication types (disabled for others, e.g. SSO)
 cfg_max_attempts#:#Max failed attempts before lockout
 cfg_mode#:#Enforcement within allowed authentication types
 cfg_mode_all#:#Mandatory (for all users within allowed authentication types)
@@ -92,6 +96,7 @@ msg_email_otp_sent#:#A one-time code has been sent to the e-mail address of your
 msg_recovery_regenerated#:#New recovery codes generated.
 msg_recovery_used#:#Recovery code accepted. Consider regenerating your recovery codes in the 2FA settings.
 msg_setup_success#:#Two-factor authentication has been enabled successfully.
+msg_webauthn_deleted#:#Biometric device removed.
 notify_form_title#:#Sign-In E-mail Notifications
 notify_login_failed_info#:#Sends a warning if someone passes your password/SSO and enters an invalid 2FA code. (Wrong passwords on the login page cannot be notified by this plugin.)
 notify_login_failed_label#:#Notify on failed 2FA attempts
@@ -138,3 +143,15 @@ trusted_devices_empty#:#No remembered devices.
 trusted_devices_title#:#Trusted Browsers / Devices
 unused_recovery_label#:#Unused recovery codes
 verify_btn#:#Verify
+webauthn_col_created#:#Added
+webauthn_col_device#:#Device Name
+webauthn_delete_btn#:#Delete
+webauthn_https_required#:#Biometric authentication (Fingerprint / Face ID) requires an HTTPS connection.
+webauthn_label_placeholder#:#Device name (e.g. My Phone)
+webauthn_login_btn#:#Sign in with Fingerprint / Face ID
+webauthn_login_desc#:#Use your registered device's fingerprint sensor, facial recognition, or security key.
+webauthn_login_title#:#Quick Biometric Verification
+webauthn_reg_btn#:#Add Fingerprint / Face ID
+webauthn_reg_desc#:#Register your phone's fingerprint or face recognition (can be used instead of or alongside Google/Microsoft Authenticator):
+webauthn_section_title#:#Biometric Authentication (Fingerprint / Face ID / Passkey)
+webauthn_unavailable#:#Biometric authentication is currently unavailable.

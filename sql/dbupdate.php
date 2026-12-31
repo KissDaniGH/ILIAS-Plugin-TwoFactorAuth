@@ -183,4 +183,23 @@ if (!$ilDB->tableExists('ui_uihk_twofa_dev')) {
     $ilDB->addIndex('ui_uihk_twofa_dev', ['usr_id'], 'i1');
     $ilDB->addIndex('ui_uihk_twofa_dev', ['selector'], 'i2');
 }
+
+if (!$ilDB->tableExists('ui_uihk_twofa_webauthn')) {
+    $fields = [
+        'id' => ['type' => 'integer', 'length' => 8, 'notnull' => true],
+        'usr_id' => ['type' => 'integer', 'length' => 4, 'notnull' => true],
+        'credential_id' => ['type' => 'text', 'length' => 512, 'notnull' => true],
+        'credential_hash' => ['type' => 'text', 'length' => 64, 'notnull' => true],
+        'public_key' => ['type' => 'clob', 'notnull' => true],
+        'sign_count' => ['type' => 'integer', 'length' => 8, 'notnull' => true, 'default' => 0],
+        'device_label' => ['type' => 'text', 'length' => 128, 'notnull' => false],
+        'created_at' => ['type' => 'integer', 'length' => 8, 'notnull' => true, 'default' => 0],
+        'last_used_at' => ['type' => 'integer', 'length' => 8, 'notnull' => true, 'default' => 0],
+    ];
+    $ilDB->createTable('ui_uihk_twofa_webauthn', $fields);
+    $ilDB->addPrimaryKey('ui_uihk_twofa_webauthn', ['id']);
+    $ilDB->createSequence('ui_uihk_twofa_webauthn');
+    $ilDB->addIndex('ui_uihk_twofa_webauthn', ['usr_id'], 'i1');
+    $ilDB->addIndex('ui_uihk_twofa_webauthn', ['credential_hash'], 'i2');
+}
 ?>

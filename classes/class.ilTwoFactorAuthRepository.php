@@ -100,6 +100,11 @@ class ilTwoFactorAuthRepository
         return (string) $this->settings->get('issuer', 'ILIAS LMS');
     }
 
+    public function isWebAuthnAllowed(): bool
+    {
+        return (bool) $this->settings->get('allow_webauthn', '1');
+    }
+
     public function isEmailOtpAllowed(): bool
     {
         return (bool) $this->settings->get('allow_email_otp', '0');
@@ -145,6 +150,7 @@ class ilTwoFactorAuthRepository
         array $whitelistedLogins,
         array $whitelistedRoleIds,
         string $issuer,
+        bool $allowWebAuthn,
         bool $allowEmailOtp,
         bool $sendSecurityEmails,
         bool $enableFileLogging,
@@ -165,6 +171,7 @@ class ilTwoFactorAuthRepository
         $this->settings->set('whitelist_logins', implode(',', $this->normalizeAuthModeList($whitelistedLogins)));
         $this->settings->set('whitelist_roles', implode(',', array_map('intval', $whitelistedRoleIds)));
         $this->settings->set('issuer', trim($issuer) !== '' ? trim($issuer) : 'ILIAS LMS');
+        $this->settings->set('allow_webauthn', $allowWebAuthn ? '1' : '0');
         $this->settings->set('allow_email_otp', $allowEmailOtp ? '1' : '0');
         $this->settings->set('send_security_emails', $sendSecurityEmails ? '1' : '0');
         $this->settings->set('enable_file_logging', $enableFileLogging ? '1' : '0');
@@ -310,6 +317,23 @@ class ilTwoFactorAuthRepository
         return $rec !== null && (int) $rec['enabled'] === 1 && !empty($rec['totp_secret']);
     }
 
+    public function hasAnyTwoFactorForUser(int $userId): bool
+    {
+        if ($this->isTwoFactorEnabledForUser($userId)) {
+            return true;
+        }
+        if ($this->isWebAuthnAllowed()) {
+            $res = $this->db->queryF(
+                'SELECT COUNT(*) AS cnt FROM ui_uihk_twofa_webauthn WHERE usr_id = %s',
+                ['integer'],
+                [$userId]
+            );
+            $row = $this->db->fetchAssoc($res);
+            return ((int) ($row['cnt'] ?? 0)) > 0;
+        }
+        return false;
+    }
+
     public function getDecryptedSecret(int $userId): ?string
     {
         $rec = $this->getUserRecord($userId);
@@ -330,6 +354,9 @@ class ilTwoFactorAuthRepository
         ]);
     }
 
+    /**
+     * @return array{notify_login_success: bool, notify_login_failed: bool}
+     */
     public function getUserNotificationPrefs(int $userId): array
     {
         $rec = $this->getUserRecord($userId);
@@ -345,6 +372,7 @@ class ilTwoFactorAuthRepository
             'notify_login_success' => ['integer', $onSuccess ? 1 : 0],
             'notify_login_failed' => ['integer', $onFailure ? 1 : 0],
         ]);
+        $this->pruneUserRowIfEmpty($userId);
     }
 
     public function disableUserTotp(int $userId): void
@@ -368,6 +396,14 @@ class ilTwoFactorAuthRepository
             return;
         }
 
+        $this->db->manipulateF('DELETE FROM ui_uihk_twofa_usr WHERE usr_id = %s', ['integer'], [$userId]);
+    }
+
+    public function disableAllTwoFactorForUser(int $userId): void
+    {
+        $this->db->manipulateF('DELETE FROM ui_uihk_twofa_webauthn WHERE usr_id = %s', ['integer'], [$userId]);
+        $this->db->manipulateF('DELETE FROM ui_uihk_twofa_rec WHERE usr_id = %s', ['integer'], [$userId]);
+        $this->db->manipulateF('DELETE FROM ui_uihk_twofa_dev WHERE usr_id = %s', ['integer'], [$userId]);
         $this->db->manipulateF('DELETE FROM ui_uihk_twofa_usr WHERE usr_id = %s', ['integer'], [$userId]);
     }
 
@@ -415,6 +451,7 @@ class ilTwoFactorAuthRepository
             'failed_attempts' => ['integer', 0],
             'locked_until' => ['integer', 0],
         ]);
+        $this->pruneUserRowIfEmpty($userId);
     }
 
     /**
@@ -443,10 +480,10 @@ class ilTwoFactorAuthRepository
         );
         while ($row = $this->db->fetchAssoc($res)) {
             if (password_verify($normalized, (string) $row['code_hash'])) {
-                $this->db->update(
-                    'ui_uihk_twofa_rec',
-                    ['used_at' => ['integer', time()]],
-                    ['id' => ['integer', (int) $row['id']]]
+                $this->db->manipulateF(
+                    'DELETE FROM ui_uihk_twofa_rec WHERE id = %s',
+                    ['integer'],
+                    [(int) $row['id']]
                 );
                 $this->unlockUser($userId);
                 return true;
@@ -576,10 +613,17 @@ class ilTwoFactorAuthRepository
         if ($search === '') {
             $res = $this->db->query(
                 'SELECT u.usr_id, u.login, u.firstname, u.lastname, u.email, u.auth_mode, '
-                . 't.enabled, t.failed_attempts, t.locked_until, t.updated_at '
-                . 'FROM ui_uihk_twofa_usr t '
-                . 'INNER JOIN usr_data u ON u.usr_id = t.usr_id '
-                . 'ORDER BY t.locked_until DESC, t.enabled DESC, t.updated_at DESC'
+                . 'COALESCE((SELECT COUNT(*) FROM ui_uihk_twofa_webauthn w WHERE w.usr_id = u.usr_id), 0) AS webauthn_cnt, '
+                . 'COALESCE(t.enabled, 0) AS enabled, '
+                . 'COALESCE(t.failed_attempts, 0) AS failed_attempts, '
+                . 'COALESCE(t.locked_until, 0) AS locked_until, '
+                . 'COALESCE(t.updated_at, 0) AS updated_at '
+                . 'FROM usr_data u '
+                . 'LEFT JOIN ui_uihk_twofa_usr t ON t.usr_id = u.usr_id '
+                . 'WHERE t.usr_id IS NOT NULL OR EXISTS ('
+                . 'SELECT 1 FROM ui_uihk_twofa_webauthn w2 WHERE w2.usr_id = u.usr_id'
+                . ') '
+                . 'ORDER BY locked_until DESC, enabled DESC, webauthn_cnt DESC, updated_at DESC'
             );
         } else {
             $pattern = '%' . $search . '%';
@@ -593,6 +637,7 @@ class ilTwoFactorAuthRepository
 
             $res = $this->db->queryF(
                 'SELECT u.usr_id, u.login, u.firstname, u.lastname, u.email, u.auth_mode, '
+                . 'COALESCE((SELECT COUNT(*) FROM ui_uihk_twofa_webauthn w WHERE w.usr_id = u.usr_id), 0) AS webauthn_cnt, '
                 . 'COALESCE(t.enabled, 0) AS enabled, '
                 . 'COALESCE(t.failed_attempts, 0) AS failed_attempts, '
                 . 'COALESCE(t.locked_until, 0) AS locked_until, '
@@ -611,6 +656,103 @@ class ilTwoFactorAuthRepository
             $rows[] = $row;
         }
         return $rows;
+    }
+
+    public function cleanupIfDue(int $intervalSeconds = 86400): void
+    {
+        $lastCleanup = (int) $this->settings->get('last_cleanup', '0');
+        if ((time() - $lastCleanup) < $intervalSeconds) {
+            return;
+        }
+        $this->cleanupExpiredData();
+    }
+
+    /**
+     * @return array{deleted_devices: int, deleted_codes: int, deleted_users: int, cleared_fields: int}
+     */
+    public function cleanupExpiredData(): array
+    {
+        $now = time();
+        $this->settings->set('last_cleanup', (string) $now);
+
+        // 1. Lejárt vagy árva megbízható eszközök + árva WebAuthn kulcsok
+        $deletedDevices = (int) $this->db->manipulateF(
+            'DELETE FROM ui_uihk_twofa_dev WHERE expires_at < %s',
+            ['integer'],
+            [$now]
+        );
+        $deletedDevices += (int) $this->db->manipulate(
+            'DELETE FROM ui_uihk_twofa_dev WHERE NOT EXISTS ('
+            . 'SELECT 1 FROM usr_data u WHERE u.usr_id = ui_uihk_twofa_dev.usr_id'
+            . ')'
+        );
+        $deletedDevices += (int) $this->db->manipulate(
+            'DELETE FROM ui_uihk_twofa_webauthn WHERE NOT EXISTS ('
+            . 'SELECT 1 FROM usr_data u WHERE u.usr_id = ui_uihk_twofa_webauthn.usr_id'
+            . ')'
+        );
+
+        // 2. Régi felhasznált vagy árva helyreállító kódok
+        $deletedCodes = (int) $this->db->manipulate(
+            'DELETE FROM ui_uihk_twofa_rec WHERE used_at > 0 OR NOT EXISTS ('
+            . 'SELECT 1 FROM usr_data u WHERE u.usr_id = ui_uihk_twofa_rec.usr_id'
+            . ')'
+        );
+
+        // 3. Árva felhasználói sorok
+        $deletedUsers = (int) $this->db->manipulate(
+            'DELETE FROM ui_uihk_twofa_usr WHERE NOT EXISTS ('
+            . 'SELECT 1 FROM usr_data u WHERE u.usr_id = ui_uihk_twofa_usr.usr_id'
+            . ')'
+        );
+
+        // 4. Lejárt átmeneti adatok nullázása
+        $clearedFields = 0;
+        $clearedFields += (int) $this->db->manipulateF(
+            'UPDATE ui_uihk_twofa_usr SET email_otp_hash = NULL, email_otp_expires = 0 '
+            . 'WHERE email_otp_expires > 0 AND email_otp_expires < %s',
+            ['integer'],
+            [$now]
+        );
+        $clearedFields += (int) $this->db->manipulateF(
+            'UPDATE ui_uihk_twofa_usr SET email_otp_last_sent = 0, email_otp_window_start = 0, email_otp_sent_count = 0 '
+            . 'WHERE email_otp_window_start > 0 AND email_otp_window_start < %s',
+            ['integer'],
+            [$now - 3600]
+        );
+        $clearedFields += (int) $this->db->manipulateF(
+            'UPDATE ui_uihk_twofa_usr SET bypass_hash = NULL, bypass_expires = 0 '
+            . 'WHERE bypass_expires > 0 AND bypass_expires < %s',
+            ['integer'],
+            [$now]
+        );
+        $clearedFields += (int) $this->db->manipulateF(
+            'UPDATE ui_uihk_twofa_usr SET locked_until = 0, failed_attempts = 0 '
+            . 'WHERE locked_until > 0 AND locked_until < %s',
+            ['integer'],
+            [$now]
+        );
+
+        // 5. Teljesen üres sorok törlése
+        $deletedUsers += (int) $this->db->manipulate(
+            "DELETE FROM ui_uihk_twofa_usr "
+            . "WHERE enabled = 0 "
+            . "AND (totp_secret IS NULL OR totp_secret = '') "
+            . "AND notify_login_success = 0 "
+            . "AND notify_login_failed = 0 "
+            . "AND failed_attempts = 0 "
+            . "AND locked_until = 0 "
+            . "AND email_otp_expires = 0 "
+            . "AND email_otp_window_start = 0 "
+            . "AND bypass_expires = 0"
+        );
+
+        return [
+            'deleted_devices' => $deletedDevices,
+            'deleted_codes' => $deletedCodes,
+            'deleted_users' => $deletedUsers,
+            'cleared_fields' => $clearedFields,
+        ];
     }
 
     /**
@@ -645,6 +787,24 @@ class ilTwoFactorAuthRepository
         }
 
         $this->db->update('ui_uihk_twofa_usr', $fields, ['usr_id' => ['integer', $userId]]);
+    }
+
+    private function pruneUserRowIfEmpty(int $userId): void
+    {
+        $now = time();
+        $this->db->manipulateF(
+            "DELETE FROM ui_uihk_twofa_usr WHERE usr_id = %s "
+            . "AND enabled = 0 "
+            . "AND (totp_secret IS NULL OR totp_secret = '') "
+            . "AND notify_login_success = 0 "
+            . "AND notify_login_failed = 0 "
+            . "AND failed_attempts = 0 "
+            . "AND locked_until <= %s "
+            . "AND email_otp_expires <= %s "
+            . "AND bypass_expires <= %s",
+            ['integer', 'integer', 'integer', 'integer'],
+            [$userId, $now, $now, $now]
+        );
     }
 
     /**

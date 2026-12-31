@@ -126,6 +126,11 @@ class ilTwoFactorAuthDeviceService
             ['integer'],
             [$userId]
         );
+        $this->db->manipulateF(
+            'DELETE FROM ui_uihk_twofa_webauthn WHERE usr_id = %s',
+            ['integer'],
+            [$userId]
+        );
         $this->clearCookie();
     }
 

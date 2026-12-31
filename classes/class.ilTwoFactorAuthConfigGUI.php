@@ -9,7 +9,7 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
 {
     public function performCommand($cmd): void
     {
-        $isUsersTab = in_array($cmd, ['showUserReset', 'unlockUser', 'generateBypass', 'resetUserTwoFactor'], true);
+        $isUsersTab = in_array($cmd, ['showUserReset', 'unlockUser', 'generateBypass', 'resetUserTwoFactor', 'cleanupDatabase'], true);
         $this->setTabs($isUsersTab ? 'users' : 'settings');
 
         match ($cmd) {
@@ -18,6 +18,7 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
             'unlockUser' => $this->unlockUser(),
             'generateBypass' => $this->generateBypass(),
             'resetUserTwoFactor' => $this->resetUserTwoFactor(),
+            'cleanupDatabase' => $this->cleanupDatabase(),
             default => $this->configure(),
         };
     }
@@ -92,6 +93,7 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
             $whitelistedLogins,
             $arrayInput($form->getInput('whitelist_roles')),
             (string) $form->getInput('issuer'),
+            (bool) $form->getInput('allow_webauthn'),
             (bool) $form->getInput('allow_email_otp'),
             (bool) $form->getInput('send_security_emails'),
             $enableLogging,
@@ -113,14 +115,25 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
         $db = $DIC->database();
         $repo = ilTwoFactorAuthRepository::fromContainer($DIC);
 
-        $res = $db->query('SELECT COUNT(*) AS cnt FROM ui_uihk_twofa_usr WHERE enabled = 1');
+        $res = $db->query(
+            'SELECT COUNT(*) AS cnt FROM usr_data u '
+            . 'LEFT JOIN ui_uihk_twofa_usr t ON t.usr_id = u.usr_id '
+            . 'WHERE COALESCE(t.enabled, 0) = 1 '
+            . 'OR EXISTS (SELECT 1 FROM ui_uihk_twofa_webauthn w WHERE w.usr_id = u.usr_id)'
+        );
+
         $row = $db->fetchAssoc($res);
         $activeCount = (int) ($row['cnt'] ?? 0);
 
+        $cleanupUrl = $ctrl->getLinkTarget($this, 'cleanupDatabase');
         $html = sprintf(
-            '<div class="alert alert-info">%s: <strong>%d</strong></div>',
+            '<div class="alert alert-info">%s: <strong>%d</strong>'
+            . '<span style="margin-left:16px;"><a class="btn btn-default btn-xs" href="%s">%s</a></span>'
+            . '</div>',
             htmlspecialchars($this->txt('cfg_active_users_count'), ENT_QUOTES, 'UTF-8'),
-            $activeCount
+            $activeCount,
+            htmlspecialchars($cleanupUrl, ENT_QUOTES, 'UTF-8'),
+            htmlspecialchars($this->txt('cfg_cleanup_btn'), ENT_QUOTES, 'UTF-8')
         );
 
         $freshBypass = ilSession::get('twofa_admin_bypass_info');
@@ -164,7 +177,7 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
         foreach ($users as $u) {
             $uid = (int) $u['usr_id'];
             $login = (string) $u['login'];
-            $isEnabled = (int) $u['enabled'] === 1;
+            $isEnabled = (int) $u['enabled'] === 1 || (int) ($u['webauthn_cnt'] ?? 0) > 0;
             $lockedUntil = (int) $u['locked_until'];
             $isLocked = $lockedUntil > $now;
             $resolvedAuthMode = $repo->resolveAuthMode((string) ($u['auth_mode'] ?? ''));
@@ -261,13 +274,32 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
         $userId = $this->getTargetUserId();
         if ($userId > 0) {
             $repo = ilTwoFactorAuthRepository::fromContainer($DIC);
-            $repo->disableUserTotp($userId);
+			$repo->disableAllTwoFactorForUser($userId);
             ilTwoFactorAuthNotificationService::fromContainer($DIC, $this->getPluginObject(), $repo)
                 ->handleSecurityEvent($userId, 'admin_reset');
             $DIC->ui()->mainTemplate()->setOnScreenMessage('success', $this->txt('cfg_msg_user_reset_ok_generic'), true);
         }
         $DIC->ctrl()->redirect($this, 'showUserReset');
     }
+
+    private function cleanupDatabase(): void
+    {
+        global $DIC;
+        $stats = ilTwoFactorAuthRepository::fromContainer($DIC)->cleanupExpiredData();
+        $DIC->ui()->mainTemplate()->setOnScreenMessage(
+            'success',
+            sprintf(
+                $this->txt('cfg_cleanup_msg_ok'),
+                $stats['deleted_devices'],
+                $stats['deleted_codes'],
+                $stats['deleted_users'],
+                $stats['cleared_fields']
+            ),
+            true
+        );
+        $DIC->ctrl()->redirect($this, 'showUserReset');
+    }
+
 
     private function getTargetUserId(): int
     {
@@ -367,6 +399,11 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
         $issuer->setRequired(true);
         $issuer->setValue($repo->getIssuer());
         $form->addItem($issuer);
+
+        $webauthn = new ilCheckboxInputGUI($this->txt('cfg_allow_webauthn'), 'allow_webauthn');
+        $webauthn->setInfo($this->txt('cfg_allow_webauthn_info'));
+        $webauthn->setChecked($repo->isWebAuthnAllowed());
+        $form->addItem($webauthn);
 
         $emailOtp = new ilCheckboxInputGUI($this->txt('cfg_allow_email_otp'), 'allow_email_otp');
         $emailOtp->setChecked($repo->isEmailOtpAllowed());

@@ -4,11 +4,17 @@ back_to_settings#:#Zurück
 cancel_and_logout#:#Abbrechen und abmelden
 cfg_active_users_count#:#Anzahl der Benutzer mit aktivem 2FA
 cfg_allow_email_otp#:#E-Mail-Einmalcode (OTP) als Fallback erlauben
+cfg_allow_webauthn#:#Biometrische Authentifizierung erlauben (Fingerabdruck / Face ID / Passkey)
+cfg_allow_webauthn_info#:#Ermöglicht Benutzern die Verwendung von Fingerabdruck, Face ID, Windows Hello oder FIDO2-Sicherheitsschlüsseln anstelle von oder zusätzlich zu einer Authenticator-App (erfordert HTTPS).
 cfg_allowed_auth_types#:#Erlaubte Authentifizierungstypen
+cfg_auth_filter_all#:#Für alle Authentifizierungstypen aktiviert
+cfg_auth_filter_selected#:#Nur für ausgewählte Authentifizierungstypen aktiviert (für andere deaktiviert, z. B. SSO)
 cfg_auth_type_filter#:#2FA nach Authentifizierungstyp aktivieren
 cfg_bypass_btn#:#Bypass-Code (15 Min.)
 cfg_bypass_generated_title#:#Einmaliger Helpdesk-Bypass-Code
 cfg_bypass_ttl_hint#:#15 Minuten gültig, einmalig verwendbar
+cfg_cleanup_btn#:#Abgelaufene & verwaiste Daten bereinigen
+cfg_cleanup_msg_ok#:#Datenbankbereinigung abgeschlossen: %d abgelaufene/verwaiste Geräte, %d verwendete/verwaiste Wiederherstellungscodes, %d verwaiste/leere Benutzerzeilen gelöscht, %d abgelaufene temporäre Felder geleert.
 cfg_col_actions#:#Aktionen
 cfg_col_auth_type#:#Authentifizierungstyp
 cfg_col_lock#:#Sperre
@@ -28,8 +34,6 @@ cfg_locked_sec#:#Gesperrt (%d Sek.)
 cfg_lockout_seconds#:#Sperrdauer (Sekunden)
 cfg_log_file_path#:#Vollständiger Pfad zur Logdatei
 cfg_log_file_path_info#:#Empfohlen: ein absoluter Pfad außerhalb des Webroot-Verzeichnisses (z. B. /var/log/ilias/twofa.log), der für PHP/Webserver beschreibbar ist.
-cfg_auth_filter_all#:#Für alle Authentifizierungstypen aktiviert
-cfg_auth_filter_selected#:#Nur für ausgewählte Authentifizierungstypen aktiviert (für andere deaktiviert, z. B. SSO)
 cfg_max_attempts#:#Maximale Fehlversuche vor Sperrung
 cfg_mode#:#Verbindlichkeit innerhalb der erlaubten Authentifizierungstypen
 cfg_mode_all#:#Verpflichtend (für alle Benutzer innerhalb der erlaubten Authentifizierungstypen)
@@ -92,6 +96,7 @@ msg_email_otp_sent#:#Ein Einmalcode wurde an die E-Mail-Adresse Ihres ILIAS-Kont
 msg_recovery_regenerated#:#Neue Wiederherstellungscodes erfolgreich generiert.
 msg_recovery_used#:#Wiederherstellungscode akzeptiert. Bitte generieren Sie in den 2FA-Einstellungen neue Codes.
 msg_setup_success#:#Die Zwei-Faktor-Authentifizierung wurde erfolgreich aktiviert.
+msg_webauthn_deleted#:#Biometrisches Gerät entfernt.
 notify_form_title#:#E-Mail-Benachrichtigungen bei Anmeldung
 notify_login_failed_info#:#Sendet eine Warnung, wenn jemand Ihr Passwort/SSO überwindet, aber einen falschen 2FA-Code eingibt. (Falsche Passwörter auf der Anmeldeseite können nicht gemeldet werden.)
 notify_login_failed_label#:#Bei fehlgeschlagenen 2FA-Versuchen benachrichtigen
@@ -138,3 +143,15 @@ trusted_devices_empty#:#Keine gespeicherten Geräte vorhanden.
 trusted_devices_title#:#Vertrauenswürdige Browser / Geräte
 unused_recovery_label#:#Unbenutzte Wiederherstellungscodes
 verify_btn#:#Überprüfen
+webauthn_col_created#:#Hinzugefügt
+webauthn_col_device#:#Gerätename
+webauthn_delete_btn#:#Löschen
+webauthn_https_required#:#Die biometrische Authentifizierung (Fingerabdruck / Face ID) erfordert eine HTTPS-Verbindung.
+webauthn_label_placeholder#:#Gerätename (z. B. Mein Smartphone)
+webauthn_login_btn#:#Mit Fingerabdruck / Face ID anmelden
+webauthn_login_desc#:#Verwenden Sie den Fingerabdrucksensor, die Gesichtserkennung oder den Sicherheitsschlüssel Ihres registrierten Geräts.
+webauthn_login_title#:#Schnelle biometrische Bestätigung
+webauthn_reg_btn#:#Fingerabdruck / Face ID hinzufügen
+webauthn_reg_desc#:#Registrieren Sie den Fingerabdruck oder die Gesichtserkennung Ihres Smartphones (anstelle von oder zusätzlich zu Google/Microsoft Authenticator):
+webauthn_section_title#:#Biometrische Authentifizierung (Fingerabdruck / Face ID / Passkey)
+webauthn_unavailable#:#Biometrische Authentifizierung ist derzeit nicht verfügbar.

@@ -4,11 +4,17 @@ back_to_settings#:#Vissza
 cancel_and_logout#:#Mégse és kijelentkezés
 cfg_active_users_count#:#Aktív 2FA-val rendelkező felhasználók száma
 cfg_allow_email_otp#:#E-mail alapú egyszeri kód (OTP) engedélyezése tartalékként
+cfg_allow_webauthn#:#Biometrikus azonosítás (ujjlenyomat / Face ID / Passkey) engedélyezése
+cfg_allow_webauthn_info#:#Engedélyezi a telefonos ujjlenyomat-olvasó, Face ID, Windows Hello vagy FIDO2 kulcs használatát a hitelesítő alkalmazás helyett vagy mellett (HTTPS kötelező).
 cfg_allowed_auth_types#:#Engedélyezett hitelesítési módok
+cfg_auth_filter_all#:#Minden hitelesítési módnál engedélyezve
+cfg_auth_filter_selected#:#Csak a kiválasztott hitelesítési módoknál engedélyezve (a többinél kikapcsolva, pl. SSO)
 cfg_auth_type_filter#:#2FA engedélyezése hitelesítési mód szerint
 cfg_bypass_btn#:#Bypass kód (15p)
 cfg_bypass_generated_title#:#Egyszeri Helpdesk Bypass kód
 cfg_bypass_ttl_hint#:#15 percig érvényes, egyszer használható
+cfg_cleanup_btn#:#Lejárt és árva adatok takarítása
+cfg_cleanup_msg_ok#:#Adatbázis-takarítás kész: %d lejárt/árva eszköz, %d használt/árva helyreállító kód, %d árva/üres felhasználói sor törölve, %d lejárt átmeneti adat kiürítve.
 cfg_col_actions#:#Műveletek
 cfg_col_auth_type#:#Hitelesítés típusa
 cfg_col_lock#:#Zárolás
@@ -28,8 +34,6 @@ cfg_locked_sec#:#Zárolva (%d mp)
 cfg_lockout_seconds#:#Zárolás időtartama (másodperc)
 cfg_log_file_path#:#Log fájl teljes útvonala
 cfg_log_file_path_info#:#Ajánlott a webszerver gyökérkönyvtárán kívüli abszolút útvonal (pl. /var/log/ilias/twofa.log), amely írható a PHP/webszerver számára.
-cfg_auth_filter_all#:#Minden hitelesítési módnál engedélyezve
-cfg_auth_filter_selected#:#Csak a kiválasztott hitelesítési módoknál engedélyezve (a többinél kikapcsolva, pl. SSO)
 cfg_max_attempts#:#Maximum sikertelen próbálkozás zárolás előtt
 cfg_mode#:#Az engedélyezett hitelesítési módokon belüli kötelezőség
 cfg_mode_all#:#Kötelező (az engedélyezett hitelesítési módokon belül minden felhasználónak)
@@ -92,6 +96,7 @@ msg_email_otp_sent#:#Az egyszeri kódot elküldtük az ILIAS-fiókjához tartoz�
 msg_recovery_regenerated#:#Új helyreállító kódok sikeresen legenerálva.
 msg_recovery_used#:#Helyreállító kód elfogadva. Érdemes újakat generálnia a 2FA beállításokban.
 msg_setup_success#:#A kétlépcsős azonosítást sikeresen aktiválta.
+msg_webauthn_deleted#:#Biometrikus eszköz sikeresen törölve.
 notify_form_title#:#Bejelentkezési e-mail értesítések
 notify_login_failed_info#:#Figyelmeztetést küld, ha valaki jó jelszóval eljut a 2FA-ig, de hibás kódot ad meg. (A belépőképernyőn elrontott jelszavakról nem küld értesítést.)
 notify_login_failed_label#:#Értesítés sikertelen 2FA próbálkozásról
@@ -138,3 +143,15 @@ trusted_devices_empty#:#Nincs megjegyzett eszköz.
 trusted_devices_title#:#Megbízható böngészők / eszközök
 unused_recovery_label#:#Felhasználatlan helyreállító kódok száma
 verify_btn#:#Ellenőrzés
+webauthn_col_created#:#Hozzáadva
+webauthn_col_device#:#Eszköz neve
+webauthn_delete_btn#:#Törlés
+webauthn_https_required#:#A biometrikus azonosítás (ujjlenyomat / Face ID) csak HTTPS kapcsolaton keresztül működik.
+webauthn_label_placeholder#:#Eszköz neve (pl. Saját telefon)
+webauthn_login_btn#:#Belépés ujjlenyomattal / Face ID-val
+webauthn_login_desc#:#Használja a regisztrált készüléke ujjlenyomat-olvasóját, arcfelismerését vagy biztonsági kulcsát.
+webauthn_login_title#:#Gyors hitelesítés biometriával
+webauthn_reg_btn#:#Ujjlenyomat / Face ID hozzáadása
+webauthn_reg_desc#:#Regisztrálhatja telefonja ujjlenyomat-olvasóját vagy arcfelismerését (Google/Microsoft Authenticator helyett vagy mellett is használható):
+webauthn_section_title#:#Biometrikus hitelesítés (Ujjlenyomat / Face ID / Passkey)
+webauthn_unavailable#:#A biometrikus hitelesítés jelenleg nem érhető el.

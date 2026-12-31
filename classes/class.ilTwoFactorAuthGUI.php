@@ -14,6 +14,7 @@ class ilTwoFactorAuthGUI
     private ilTwoFactorAuthTotpService $totp;
     private ilTwoFactorAuthNotificationService $notificationService;
     private ilTwoFactorAuthRepository $repo;
+    private ilTwoFactorAuthWebAuthnService $webAuthnService;
     private ilTwoFactorAuthDeviceService $deviceService;
 
     public function __construct()
@@ -27,6 +28,7 @@ class ilTwoFactorAuthGUI
         $this->totp = new ilTwoFactorAuthTotpService();
         $this->repo = ilTwoFactorAuthRepository::fromContainer($DIC);
         $this->notificationService = ilTwoFactorAuthNotificationService::fromContainer($DIC, $this->plugin, $this->repo);
+        $this->webAuthnService = new ilTwoFactorAuthWebAuthnService($DIC->database(), $this->repo);
         $this->deviceService = new ilTwoFactorAuthDeviceService($DIC->database());
     }
 
@@ -108,6 +110,11 @@ class ilTwoFactorAuthGUI
         $allowed = [
             'showChallenge',
             'verifyChallenge',
+            'webauthnRegOptions',
+            'webauthnRegVerify',
+            'webauthnAuthOptions',
+            'webauthnAuthVerify',
+            'deleteWebAuthnKey',
             'sendEmailOtp',
             'showSetup',
             'confirmSetup',
@@ -132,7 +139,7 @@ class ilTwoFactorAuthGUI
     public function showChallenge(): void
     {
         $userId = (int) $this->user->getId();
-        if (!$this->repo->isTwoFactorEnabledForUser($userId)) {
+        if (!$this->repo->hasAnyTwoFactorForUser($userId)) {
             $this->ctrl->redirect($this, 'showSetup');
             return;
         }
@@ -141,7 +148,12 @@ class ilTwoFactorAuthGUI
         $this->tpl->setTitle($this->txt('challenge_title'));
         $this->tpl->setDescription($this->txt('challenge_desc'));
 
-        $html = $this->buildChallengeForm()->getHTML();
+        $html = '';
+        if ($this->repo->isWebAuthnAllowed() && $this->webAuthnService->countCredentialsForUser($userId) > 0) {
+            $html .= $this->renderWebAuthnAuthBlock();
+        }
+
+        $html .= $this->buildChallengeForm()->getHTML();
 
         if ($this->repo->isEmailOtpAllowed() && $this->user->getEmail() !== '') {
             $limit = $this->repo->canSendEmailOtp($userId);
@@ -280,6 +292,7 @@ class ilTwoFactorAuthGUI
 
     public function showSetup(): void
     {
+        $userId = (int) $this->user->getId();
         $secret = (string) ilSession::get('twofa_pending_secret');
         if ($secret === '') {
             $secret = $this->totp->generateSecret();
@@ -304,7 +317,9 @@ class ilTwoFactorAuthGUI
         $this->tpl->setTitle($this->txt('setup_title'));
         $this->tpl->setDescription($this->txt('setup_desc'));
 
-        $infoHtml = sprintf(
+        $webAuthnHtml = $this->renderWebAuthnSection($userId, false);
+
+        $totpInfoHtml = sprintf(
             '<div class="panel panel-default"><div class="panel-body">%s<p>%s</p><p><strong>%s:</strong> <code>%s</code></p></div></div>',
             $qrBlock,
             htmlspecialchars($this->txt('setup_manual_hint'), ENT_QUOTES, 'UTF-8'),
@@ -312,13 +327,13 @@ class ilTwoFactorAuthGUI
             htmlspecialchars($secret, ENT_QUOTES, 'UTF-8')
         );
 
-        $infoHtml .= sprintf(
+        $cancelHtml = sprintf(
             '<div style="margin-top:16px;"><a href="%s">%s</a></div>',
             htmlspecialchars($this->ctrl->getLinkTarget($this, 'cancelAndLogout'), ENT_QUOTES, 'UTF-8'),
             htmlspecialchars($this->txt('cancel_and_logout'), ENT_QUOTES, 'UTF-8')
         );
 
-        $this->tpl->setContent($infoHtml . $this->buildSetupForm()->getHTML());
+        $this->tpl->setContent($webAuthnHtml . $totpInfoHtml . $this->buildSetupForm()->getHTML() . $cancelHtml);
         $this->tpl->printToStdout();
     }
 
@@ -348,11 +363,13 @@ class ilTwoFactorAuthGUI
         $this->notificationService->handleSecurityEvent($userId, 'enabled');
         ilSession::clear('twofa_pending_secret');
 
-        $recoveryCodes = $this->totp->generateRecoveryCodes(8);
-        $this->repo->replaceRecoveryCodes($userId, $recoveryCodes);
-        $this->markSessionVerified($userId);
+        if ($this->repo->countUnusedRecoveryCodes($userId) === 0) {
+            $recoveryCodes = $this->totp->generateRecoveryCodes(8);
+            $this->repo->replaceRecoveryCodes($userId, $recoveryCodes);
+            ilSession::set('twofa_fresh_recovery', $recoveryCodes);
+        }
 
-        ilSession::set('twofa_fresh_recovery', $recoveryCodes);
+        $this->markSessionVerified($userId);
         $this->tpl->setOnScreenMessage('success', $this->txt('msg_setup_success'), true);
         $this->ctrl->redirect($this, 'showSettings');
     }
@@ -360,7 +377,9 @@ class ilTwoFactorAuthGUI
     public function showSettings(): void
     {
         $userId = (int) $this->user->getId();
-        $enabled = $this->repo->isTwoFactorEnabledForUser($userId);
+        $totpEnabled = $this->repo->isTwoFactorEnabledForUser($userId);
+        $webAuthnCount = $this->repo->isWebAuthnAllowed() ? $this->webAuthnService->countCredentialsForUser($userId) : 0;
+        $anyActive = $totpEnabled || $webAuthnCount > 0;
         $mandatory = $this->repo->isMandatoryForUser($userId, $this->user);
 
         $this->tpl->loadStandardTemplate();
@@ -419,25 +438,37 @@ class ilTwoFactorAuthGUI
 JS);
         }
 
-        if ($enabled) {
+        if ($anyActive) {
             $html .= sprintf(
-                '<p>%s: <strong>%s</strong></p><p>%s: <strong>%d</strong></p><p><a class="btn btn-default" href="%s">%s</a></p>',
+                '<p>%s: <strong>%s</strong></p><p>%s: <strong>%d</strong></p>',
                 htmlspecialchars($this->txt('status_label'), ENT_QUOTES, 'UTF-8'),
                 htmlspecialchars($this->txt('status_enabled'), ENT_QUOTES, 'UTF-8'),
                 htmlspecialchars($this->txt('unused_recovery_label'), ENT_QUOTES, 'UTF-8'),
-                $this->repo->countUnusedRecoveryCodes($userId),
-                htmlspecialchars($this->ctrl->getLinkTarget($this, 'confirmRegenerateForm'), ENT_QUOTES, 'UTF-8'),
-                htmlspecialchars($this->txt('regen_recovery_btn'), ENT_QUOTES, 'UTF-8')
+                $this->repo->countUnusedRecoveryCodes($userId)
             );
 
-            if (!$mandatory) {
+            if ($totpEnabled) {
                 $html .= sprintf(
-                    '<p><a class="btn btn-danger" href="%s">%s</a></p>',
-                    htmlspecialchars($this->ctrl->getLinkTarget($this, 'confirmDisableForm'), ENT_QUOTES, 'UTF-8'),
-                    htmlspecialchars($this->txt('disable_btn'), ENT_QUOTES, 'UTF-8')
+                    '<p><a class="btn btn-default" href="%s">%s</a></p>',
+                    htmlspecialchars($this->ctrl->getLinkTarget($this, 'confirmRegenerateForm'), ENT_QUOTES, 'UTF-8'),
+                    htmlspecialchars($this->txt('regen_recovery_btn'), ENT_QUOTES, 'UTF-8')
+                );
+                if (!$mandatory) {
+                    $html .= sprintf(
+                        '<p><a class="btn btn-danger" href="%s">%s</a></p>',
+                        htmlspecialchars($this->ctrl->getLinkTarget($this, 'confirmDisableForm'), ENT_QUOTES, 'UTF-8'),
+                        htmlspecialchars($this->txt('disable_btn'), ENT_QUOTES, 'UTF-8')
+                    );
+                }
+            } else {
+                $html .= sprintf(
+                    '<p><a class="btn btn-default" href="%s">%s</a></p>',
+                    htmlspecialchars($this->ctrl->getLinkTarget($this, 'showSetup'), ENT_QUOTES, 'UTF-8'),
+                    htmlspecialchars($this->txt('enable_btn'), ENT_QUOTES, 'UTF-8')
                 );
             }
 
+            $html .= $this->renderWebAuthnSection($userId, true);
             $html .= $this->renderTrustedDevicesSection($userId);
         } else {
             $html .= sprintf(
@@ -447,6 +478,7 @@ JS);
                 htmlspecialchars($this->ctrl->getLinkTarget($this, 'showSetup'), ENT_QUOTES, 'UTF-8'),
                 htmlspecialchars($this->txt('enable_btn'), ENT_QUOTES, 'UTF-8')
             );
+            $html .= $this->renderWebAuthnSection($userId, true);
         }
 
         if (!$this->notificationService->canSendExternalMail() || trim((string) $this->user->getEmail()) === '') {
@@ -566,8 +598,11 @@ JS);
         $this->repo->disableUserTotp($userId);
         $this->notificationService->handleSecurityEvent($userId, 'disabled');
         $this->deviceService->revokeAllForUser($userId);
-        ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_UID);
-        ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_SID);
+
+        if (!$this->repo->hasAnyTwoFactorForUser($userId)) {
+            ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_UID);
+            ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_SID);
+        }
 
         $this->tpl->setOnScreenMessage('success', $this->txt('msg_disabled'), true);
         $this->ctrl->redirect($this, 'showSettings');
@@ -589,6 +624,153 @@ JS);
     {
         $this->deviceService->revokeAllForUser((int) $this->user->getId());
         $this->tpl->setOnScreenMessage('success', $this->txt('msg_all_devices_revoked'), true);
+        $this->ctrl->redirect($this, 'showSettings');
+    }
+
+    public function webauthnRegOptions(): void
+    {
+        try {
+            if (!$this->repo->isWebAuthnAllowed() || !$this->webAuthnService->isLibraryAvailable()) {
+                $this->sendJson(['ok' => false, 'error' => $this->txt('webauthn_unavailable')], 400);
+                return;
+            }
+            $args = $this->webAuthnService->createRegistrationOptions($this->user);
+            $this->sendJson(['ok' => true, 'publicKey' => $args->publicKey]);
+        } catch (Throwable $e) {
+            $this->sendJson(['ok' => false, 'error' => $e->getMessage()], 400);
+        }
+    }
+
+    public function webauthnRegVerify(): void
+    {
+        try {
+            $userId = (int) $this->user->getId();
+            $payload = $this->readJsonBody();
+            $wasActiveBefore = $this->repo->hasAnyTwoFactorForUser($userId);
+
+            $this->webAuthnService->finishRegistration(
+                $userId,
+                $payload,
+                (string) ($payload['deviceLabel'] ?? '')
+            );
+
+            if ($this->repo->countUnusedRecoveryCodes($userId) === 0) {
+                $codes = $this->totp->generateRecoveryCodes(8);
+                $this->repo->replaceRecoveryCodes($userId, $codes);
+                ilSession::set('twofa_fresh_recovery', $codes);
+            }
+
+            if (!$wasActiveBefore) {
+                $this->notificationService->handleSecurityEvent($userId, 'enabled');
+            }
+
+            $this->markSessionVerified($userId);
+            $this->sendJson([
+                'ok' => true,
+                'redirect' => $this->ctrl->getLinkTarget($this, 'showSettings', '', false, false),
+            ]);
+        } catch (Throwable $e) {
+            $this->sendJson(['ok' => false, 'error' => $e->getMessage()], 400);
+        }
+    }
+
+    public function webauthnAuthOptions(): void
+    {
+        try {
+            $userId = (int) $this->user->getId();
+            $lockRemaining = $this->repo->isLockedOut($userId);
+            if ($lockRemaining > 0) {
+                $this->sendJson(['ok' => false, 'error' => sprintf($this->txt('err_locked_out'), $lockRemaining)], 429);
+                return;
+            }
+            $args = $this->webAuthnService->createAuthenticationOptions($userId);
+            $this->sendJson(['ok' => true, 'publicKey' => $args->publicKey]);
+        } catch (Throwable $e) {
+            $this->sendJson(['ok' => false, 'error' => $e->getMessage()], 400);
+        }
+    }
+
+    public function webauthnAuthVerify(): void
+    {
+        $userId = (int) $this->user->getId();
+        $lockRemaining = $this->repo->isLockedOut($userId);
+        if ($lockRemaining > 0) {
+            $this->sendJson(['ok' => false, 'error' => sprintf($this->txt('err_locked_out'), $lockRemaining)], 429);
+            return;
+        }
+
+        try {
+            $payload = $this->readJsonBody();
+            $ok = $this->webAuthnService->verifyAuthentication($userId, $payload);
+            if ($ok) {
+                $this->repo->unlockUser($userId);
+                $remember = (bool) ($payload['rememberDevice'] ?? false);
+
+                ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_FAILED_NOTIFIED);
+                ilSession::set(ilTwoFactorAuthUIHookGUI::SESSION_LOGIN_NOTIFIED_UID, $userId);
+                ilSession::set(ilTwoFactorAuthUIHookGUI::SESSION_LOGIN_NOTIFIED_SID, session_id());
+                $this->notificationService->sendUserLoginAlert($userId, 'login_success');
+
+                $this->markSessionVerified($userId);
+                $days = $this->repo->getTrustedDeviceDays();
+                if ($remember && $days > 0) {
+                    $this->deviceService->trustCurrentDevice($userId, $days);
+                }
+
+                $target = (string) ilSession::get(ilTwoFactorAuthUIHookGUI::SESSION_REDIRECT_TARGET);
+                ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_REDIRECT_TARGET);
+                $redirectUrl = ($target !== '' && !str_starts_with($target, '//') && !str_contains($target, '://'))
+                    ? $target
+                    : 'ilias.php?baseClass=ilDashboardGUI';
+
+                $this->sendJson(['ok' => true, 'redirect' => $redirectUrl]);
+                return;
+            }
+        } catch (Throwable $e) {
+            // alább hibakezelés
+        }
+
+        if (!ilSession::get(ilTwoFactorAuthUIHookGUI::SESSION_FAILED_NOTIFIED)) {
+            ilSession::set(ilTwoFactorAuthUIHookGUI::SESSION_FAILED_NOTIFIED, true);
+            $this->notificationService->sendUserLoginAlert($userId, 'login_failed_2fa');
+        }
+        if ($this->repo->recordFailedAttempt($userId)) {
+            $this->notificationService->handleSecurityEvent($userId, 'locked_out', [
+                'seconds' => $this->repo->getLockoutSeconds(),
+            ]);
+        }
+        $this->sendJson(['ok' => false, 'error' => $this->txt('err_invalid_code')], 401);
+    }
+
+    public function deleteWebAuthnKey(): void
+    {
+        global $DIC;
+        $userId = (int) $this->user->getId();
+        $keyId = $DIC->http()->wrapper()->query()->has('wkey_id')
+            ? $DIC->http()->wrapper()->query()->retrieve('wkey_id', $DIC->refinery()->kindlyTo()->int())
+            : 0;
+
+        if ($keyId > 0) {
+            $totpEnabled = $this->repo->isTwoFactorEnabledForUser($userId);
+            $count = $this->webAuthnService->countCredentialsForUser($userId);
+
+            if (!$totpEnabled && $count <= 1 && $this->repo->isMandatoryForUser($userId, $this->user)) {
+                $this->tpl->setOnScreenMessage('failure', $this->txt('err_mandatory_cannot_disable'), true);
+                $this->ctrl->redirect($this, 'showSettings');
+                return;
+            }
+
+            $this->webAuthnService->deleteCredential($userId, $keyId);
+            if (!$totpEnabled && $count <= 1) {
+                $this->repo->disableUserTotp($userId);
+                $this->deviceService->revokeAllForUser($userId);
+                $this->notificationService->handleSecurityEvent($userId, 'disabled');
+                ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_UID);
+                ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_SID);
+            }
+            $this->tpl->setOnScreenMessage('success', $this->txt('msg_webauthn_deleted'), true);
+        }
+
         $this->ctrl->redirect($this, 'showSettings');
     }
 
@@ -709,6 +891,250 @@ JS);
 
         $form->addCommandButton($cmd, $btnLabel);
         return $form;
+    }
+
+    private function sendJson(array $data, int $statusCode = 200): void
+    {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        http_response_code($statusCode);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($data, JSON_THROW_ON_ERROR);
+        exit;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function readJsonBody(): array
+    {
+        $raw = (string) file_get_contents('php://input');
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private function renderWebAuthnAuthBlock(): string
+    {
+        if (!$this->webAuthnService->isSecureOrigin() || !$this->webAuthnService->isLibraryAvailable()) {
+            return '';
+        }
+
+        $optUrl = $this->ctrl->getLinkTarget($this, 'webauthnAuthOptions', '', false, false);
+        $verUrl = $this->ctrl->getLinkTarget($this, 'webauthnAuthVerify', '', false, false);
+
+        $this->tpl->addOnLoadCode(sprintf(<<<'JS'
+(function () {
+    var btn = document.getElementById('twofa-webauthn-login-btn');
+    var status = document.getElementById('twofa-webauthn-login-status');
+    if (!btn || !window.PublicKeyCredential || !navigator.credentials) {
+        if (btn) { btn.style.display = 'none'; }
+        return;
+    }
+    function b64urlToBuf(b64url) {
+        var pad = b64url.length %% 4 === 0 ? '' : '='.repeat(4 - (b64url.length %% 4));
+        var b64 = (b64url + pad).replace(/-/g, '+').replace(/_/g, '/');
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+        return bytes.buffer;
+    }
+    function bufToB64url(buf) {
+        var bytes = new Uint8Array(buf);
+        var bin = '';
+        for (var i = 0; i < bytes.byteLength; i++) { bin += String.fromCharCode(bytes[i]); }
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    btn.addEventListener('click', function () {
+        btn.disabled = true;
+        status.textContent = '';
+        fetch(%s, { method: 'POST', credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (!res.ok) { throw new Error(res.error || 'Error'); }
+                var pk = res.publicKey;
+                pk.challenge = b64urlToBuf(pk.challenge);
+                if (Array.isArray(pk.allowCredentials)) {
+                    pk.allowCredentials = pk.allowCredentials.map(function (c) {
+                        c.id = b64urlToBuf(c.id);
+                        return c;
+                    });
+                }
+                return navigator.credentials.get({ publicKey: pk });
+            })
+            .then(function (cred) {
+                var remBox = document.querySelector('input[name="remember_device"]');
+                return fetch(%s, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id: bufToB64url(cred.rawId),
+                        clientDataJSON: bufToB64url(cred.response.clientDataJSON),
+                        authenticatorData: bufToB64url(cred.response.authenticatorData),
+                        signature: bufToB64url(cred.response.signature),
+                        rememberDevice: remBox ? !!remBox.checked : false
+                    })
+                });
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (!res.ok) { throw new Error(res.error || 'Verification failed'); }
+                window.location.href = res.redirect;
+            })
+            .catch(function (err) {
+                btn.disabled = false;
+                status.textContent = err && err.message ? err.message : 'WebAuthn error';
+            });
+    });
+})();
+JS,
+            json_encode($optUrl),
+            json_encode($verUrl)
+        ));
+
+        return sprintf(
+            '<div class="panel panel-primary"><div class="panel-heading"><h3 class="panel-title">%s</h3></div>'
+            . '<div class="panel-body">'
+            . '<p>%s</p>'
+            . '<button type="button" id="twofa-webauthn-login-btn" class="btn btn-primary">%s</button>'
+            . '<div id="twofa-webauthn-login-status" class="text-danger" style="margin-top:8px;"></div>'
+            . '</div></div>',
+            htmlspecialchars($this->txt('webauthn_login_title'), ENT_QUOTES, 'UTF-8'),
+            htmlspecialchars($this->txt('webauthn_login_desc'), ENT_QUOTES, 'UTF-8'),
+            htmlspecialchars($this->txt('webauthn_login_btn'), ENT_QUOTES, 'UTF-8')
+        );
+    }
+
+    private function renderWebAuthnSection(int $userId, bool $showList = true): string
+    {
+        if (!$this->repo->isWebAuthnAllowed() || !$this->webAuthnService->isLibraryAvailable()) {
+            return '';
+        }
+
+        $html = '<div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title">'
+            . htmlspecialchars($this->txt('webauthn_section_title'), ENT_QUOTES, 'UTF-8')
+            . '</h3></div><div class="panel-body">';
+
+        if (!$this->webAuthnService->isSecureOrigin()) {
+            return $html . '<div class="alert alert-warning">'
+                . htmlspecialchars($this->txt('webauthn_https_required'), ENT_QUOTES, 'UTF-8')
+                . '</div></div></div>';
+        }
+
+        if ($showList) {
+            $creds = $this->webAuthnService->getCredentialsForUser($userId);
+            if ($creds !== []) {
+                $html .= '<table class="table table-striped table-bordered"><thead><tr>'
+                    . '<th>' . htmlspecialchars($this->txt('webauthn_col_device'), ENT_QUOTES, 'UTF-8') . '</th>'
+                    . '<th>' . htmlspecialchars($this->txt('webauthn_col_created'), ENT_QUOTES, 'UTF-8') . '</th>'
+                    . '<th>' . htmlspecialchars($this->txt('dev_col_action'), ENT_QUOTES, 'UTF-8') . '</th>'
+                    . '</tr></thead><tbody>';
+
+                foreach ($creds as $c) {
+                    $this->ctrl->setParameter($this, 'wkey_id', (int) $c['id']);
+                    $delUrl = $this->ctrl->getLinkTarget($this, 'deleteWebAuthnKey');
+                    $this->ctrl->setParameter($this, 'wkey_id', null);
+
+                    $html .= sprintf(
+                        '<tr><td>%s</td><td>%s</td><td><a class="btn btn-danger btn-xs" href="%s">%s</a></td></tr>',
+                        htmlspecialchars((string) $c['device_label'], ENT_QUOTES, 'UTF-8'),
+                        date('Y-m-d H:i', (int) $c['created_at']),
+                        htmlspecialchars($delUrl, ENT_QUOTES, 'UTF-8'),
+                        htmlspecialchars($this->txt('webauthn_delete_btn'), ENT_QUOTES, 'UTF-8')
+                    );
+                }
+                $html .= '</tbody></table>';
+            }
+        }
+
+        $optUrl = $this->ctrl->getLinkTarget($this, 'webauthnRegOptions', '', false, false);
+        $verUrl = $this->ctrl->getLinkTarget($this, 'webauthnRegVerify', '', false, false);
+
+        $html .= sprintf(
+            '<p>%s</p>'
+            . '<div class="form-inline">'
+            . '<input type="text" id="twofa-webauthn-label" class="form-control" style="margin-right:8px;" placeholder="%s" maxlength="100" />'
+            . '<button type="button" id="twofa-webauthn-reg-btn" class="btn btn-primary">%s</button>'
+            . '</div>'
+            . '<div id="twofa-webauthn-reg-status" class="text-danger" style="margin-top:8px;"></div>'
+            . '</div></div>',
+            htmlspecialchars($this->txt('webauthn_reg_desc'), ENT_QUOTES, 'UTF-8'),
+            htmlspecialchars($this->txt('webauthn_label_placeholder'), ENT_QUOTES, 'UTF-8'),
+            htmlspecialchars($this->txt('webauthn_reg_btn'), ENT_QUOTES, 'UTF-8')
+        );
+
+        $this->tpl->addOnLoadCode(sprintf(<<<'JS'
+(function () {
+    var btn = document.getElementById('twofa-webauthn-reg-btn');
+    var labelInput = document.getElementById('twofa-webauthn-label');
+    var status = document.getElementById('twofa-webauthn-reg-status');
+    if (!btn || !window.PublicKeyCredential || !navigator.credentials) {
+        if (btn) { btn.disabled = true; }
+        return;
+    }
+    function b64urlToBuf(b64url) {
+        var pad = b64url.length %% 4 === 0 ? '' : '='.repeat(4 - (b64url.length %% 4));
+        var b64 = (b64url + pad).replace(/-/g, '+').replace(/_/g, '/');
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+        return bytes.buffer;
+    }
+    function bufToB64url(buf) {
+        var bytes = new Uint8Array(buf);
+        var bin = '';
+        for (var i = 0; i < bytes.byteLength; i++) { bin += String.fromCharCode(bytes[i]); }
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    btn.addEventListener('click', function () {
+        btn.disabled = true;
+        status.textContent = '';
+        fetch(%s, { method: 'POST', credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (!res.ok) { throw new Error(res.error || 'Error'); }
+                var pk = res.publicKey;
+                pk.challenge = b64urlToBuf(pk.challenge);
+                pk.user.id = b64urlToBuf(pk.user.id);
+                if (Array.isArray(pk.excludeCredentials)) {
+                    pk.excludeCredentials = pk.excludeCredentials.map(function (c) {
+                        c.id = b64urlToBuf(c.id);
+                        return c;
+                    });
+                }
+                return navigator.credentials.create({ publicKey: pk });
+            })
+            .then(function (cred) {
+                return fetch(%s, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id: cred.id,
+                        clientDataJSON: bufToB64url(cred.response.clientDataJSON),
+                        attestationObject: bufToB64url(cred.response.attestationObject),
+                        deviceLabel: labelInput ? labelInput.value : ''
+                    })
+                });
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (!res.ok) { throw new Error(res.error || 'Registration failed'); }
+                window.location.href = res.redirect;
+            })
+            .catch(function (err) {
+                btn.disabled = false;
+                status.textContent = err && err.message ? err.message : 'WebAuthn error';
+            });
+    });
+})();
+JS,
+            json_encode($optUrl),
+            json_encode($verUrl)
+        ));
+
+        return $html;
     }
 
     private function verifyCurrentUserTotp(int $userId, string $code): bool

@@ -85,11 +85,19 @@ class ilTwoFactorAuthUIHookGUI extends ilUIHookPluginGUI
         }
 
         $repo = ilTwoFactorAuthRepository::fromContainer($DIC);
+
+        // tryto clean
+        try {
+            $repo->cleanupIfDue();
+        } catch (Throwable $e) {
+            // Login even if background cleaner causes error
+        }
+
         if (!$repo->isTwoFactorAllowedForUser($userId, $user)) {
             return;
         }
 
-        $hasUser2FA = $repo->isTwoFactorEnabledForUser($userId);
+        $hasUser2FA = $repo->hasAnyTwoFactorForUser($userId);
         if (!$hasUser2FA && !$repo->isMandatoryForUser($userId, $user)) {
             $this->notifyLoginSuccessOnce($DIC, $userId, $repo);
             return;

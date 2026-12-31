@@ -6,6 +6,7 @@ class ilTwoFactorAuthPlugin extends ilUserInterfaceHookPlugin
 {
     public const PLUGIN_ID = 'twofa';
     public const PLUGIN_NAME = 'TwoFactorAuth';
+    public const PLUGIN_PREFIX = 'ui_uihk';
 
     public function __construct(
         ilDBInterface $db,
@@ -28,7 +29,7 @@ public static function translate(ilPlugin $plugin, string $key): string
             return $val;
         }
 
-        $prefix = $plugin->getPrefix();
+        $prefix = self::PLUGIN_PREFIX;
         $fullKey = $prefix . '_' . $key;
 
         // 1. ILIAS en query
@@ -99,13 +100,13 @@ public static function translate(ilPlugin $plugin, string $key): string
 
     protected function uninstallCustom(): void
     {
-        foreach (['ui_uihk_twofa_rec', 'ui_uihk_twofa_dev'] as $seqTable) {
+        foreach (['ui_uihk_twofa_rec', 'ui_uihk_twofa_dev', 'ui_uihk_twofa_webauthn'] as $seqTable) {
             if ($this->db->sequenceExists($seqTable)) {
                 $this->db->dropSequence($seqTable);
             }
         }
 
-        foreach (['ui_uihk_twofa_rec', 'ui_uihk_twofa_usr', 'ui_uihk_twofa_dev'] as $table) {
+        foreach (['ui_uihk_twofa_rec', 'ui_uihk_twofa_usr', 'ui_uihk_twofa_dev', 'ui_uihk_twofa_webauthn'] as $table) {
             if ($this->db->tableExists($table)) {
                 $this->db->dropTable($table);
             }
