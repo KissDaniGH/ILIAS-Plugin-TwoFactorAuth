@@ -82,6 +82,15 @@ class ilTwoFactorAuthDeviceService
             return false;
         }
 
+					   
+        $newValidator = bin2hex(random_bytes(32));
+        $this->db->update(
+            'ui_uihk_twofa_dev',
+            ['token_hash' => ['text', hash('sha256', $newValidator)]],
+            ['id' => ['integer', (int) $row['id']]]
+        );
+        $this->setCookieValue($selector . ':' . $newValidator, (int) $row['expires_at']);
+
         return true;
     }
 
@@ -126,11 +135,6 @@ class ilTwoFactorAuthDeviceService
             ['integer'],
             [$userId]
         );
-        $this->db->manipulateF(
-            'DELETE FROM ui_uihk_twofa_webauthn WHERE usr_id = %s',
-            ['integer'],
-            [$userId]
-        );
         $this->clearCookie();
     }
 
@@ -146,9 +150,9 @@ class ilTwoFactorAuthDeviceService
 
     private function setCookieValue(string $value, int $expiresAt): void
     {
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443)
-            || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+        $isHttps = (defined('ILIAS_HTTP_PATH') && str_starts_with(strtolower((string) ILIAS_HTTP_PATH), 'https://'))
+            || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443);
 
         setcookie(self::COOKIE_NAME, $value, [
             'expires' => $expiresAt,

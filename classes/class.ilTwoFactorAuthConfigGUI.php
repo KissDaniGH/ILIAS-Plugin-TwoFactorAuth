@@ -54,15 +54,30 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
 
         if ($valid && $enableLogging) {
             $pathItem = $form->getItemByPostVar('log_file_path');
+            $realDir = realpath(dirname($logPath));
+            $iliasRoot = defined('ILIAS_ABSOLUTE_PATH') ? realpath(ILIAS_ABSOLUTE_PATH) : false;
+            $iliasRootPrefix = $iliasRoot !== false ? rtrim($iliasRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR : false;
+            $insideIliasRoot = $realDir !== false && is_string($iliasRootPrefix)
+                && ($realDir === $iliasRoot || str_starts_with($realDir, $iliasRootPrefix));
+            $ext = strtolower(pathinfo($logPath, PATHINFO_EXTENSION));
+
             if ($logPath === '' || str_contains($logPath, "\0") || is_dir($logPath)) {
                 $valid = false;
                 if ($pathItem instanceof ilFormPropertyGUI) {
                     $pathItem->setAlert($this->txt('cfg_err_log_path_required'));
                 }
+            } elseif (in_array($ext, ['php', 'phtml', 'phar', 'htaccess'], true)
+                || $insideIliasRoot
+                || is_link($logPath)
+            ) {
+                $valid = false;
+                if ($pathItem instanceof ilFormPropertyGUI) {
+                    $pathItem->setAlert($this->txt('cfg_err_log_path_not_writable'));
+                }
             } else {
                 $isWritable = file_exists($logPath)
                     ? is_writable($logPath)
-                    : (is_dir(dirname($logPath)) && is_writable(dirname($logPath)));
+                    : ($realDir !== false && is_writable($realDir));
                 if (!$isWritable) {
                     $valid = false;
                     if ($pathItem instanceof ilFormPropertyGUI) {
@@ -83,9 +98,13 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
         $whitelistedLogins = preg_split('/[\s,;]+/', $rawWhitelist, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $arrayInput = static fn ($val): array => is_array($val) ? $val : [];
 
-        ilTwoFactorAuthRepository::fromContainer($DIC)->saveConfig(
-            (bool) $form->getInput('enabled'),
-            (string) $form->getInput('enforcement_mode'),
+        $enabled = (bool) $form->getInput('enabled');
+        $enforcementMode = (string) $form->getInput('enforcement_mode');
+
+        $repo = ilTwoFactorAuthRepository::fromContainer($DIC);
+        $repo->saveConfig(
+            $enabled,
+            $enforcementMode,
             $arrayInput($form->getInput('enforced_roles')),
             $arrayInput($form->getInput('enforced_auth_types')),
             (string) $form->getInput('auth_type_filter_mode'),
@@ -94,7 +113,9 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
             $arrayInput($form->getInput('whitelist_roles')),
             (string) $form->getInput('issuer'),
             (bool) $form->getInput('allow_webauthn'),
+            (bool) $form->getInput('webauthn_require_uv'),
             (bool) $form->getInput('allow_email_otp'),
+            $arrayInput($form->getInput('email_otp_excluded_roles')),
             (bool) $form->getInput('send_security_emails'),
             $enableLogging,
             $logPath,
@@ -102,6 +123,12 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
             (int) $form->getInput('lockout_seconds'),
             (int) $form->getInput('trusted_device_days')
         );
+
+        ilTwoFactorAuthNotificationService::fromContainer($DIC, $this->getPluginObject(), $repo)
+            ->writeSecurityLog((int) $DIC->user()->getId(), 'config_changed', [
+                'enabled' => $enabled ? 1 : 0,
+                'mode' => $enforcementMode,
+            ]);
 
         $tpl->setOnScreenMessage('success', $this->txt('msg_config_saved'), true);
         $ctrl->redirect($this, 'configure');
@@ -125,15 +152,19 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
         $row = $db->fetchAssoc($res);
         $activeCount = (int) ($row['cnt'] ?? 0);
 
-        $cleanupUrl = $ctrl->getLinkTarget($this, 'cleanupDatabase');
+        $cleanupBtn = ilTwoFactorAuthPlugin::renderPostActionButton(
+            $ctrl->getFormAction($this, 'cleanupDatabase'),
+            $this->txt('cfg_cleanup_btn'),
+            'btn btn-default btn-xs'
+        );
+
         $html = sprintf(
             '<div class="alert alert-info">%s: <strong>%d</strong>'
-            . '<span style="margin-left:16px;"><a class="btn btn-default btn-xs" href="%s">%s</a></span>'
+            . '<span style="margin-left:16px;">%s</span>'
             . '</div>',
             htmlspecialchars($this->txt('cfg_active_users_count'), ENT_QUOTES, 'UTF-8'),
             $activeCount,
-            htmlspecialchars($cleanupUrl, ENT_QUOTES, 'UTF-8'),
-            htmlspecialchars($this->txt('cfg_cleanup_btn'), ENT_QUOTES, 'UTF-8')
+            $cleanupBtn
         );
 
         $freshBypass = ilSession::get('twofa_admin_bypass_info');
@@ -174,6 +205,10 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
             . '<th>' . htmlspecialchars($this->txt('cfg_col_actions'), ENT_QUOTES, 'UTF-8') . '</th>'
             . '</tr></thead><tbody>';
 
+        $unlockActionUrl = $ctrl->getFormAction($this, 'unlockUser');
+        $bypassActionUrl = $ctrl->getFormAction($this, 'generateBypass');
+        $resetActionUrl = $ctrl->getFormAction($this, 'resetUserTwoFactor');
+
         foreach ($users as $u) {
             $uid = (int) $u['usr_id'];
             $login = (string) $u['login'];
@@ -194,32 +229,31 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
                 ? '<span class="label label-danger">' . sprintf($this->txt('cfg_locked_sec'), $lockedUntil - $now) . '</span>'
                 : '-';
 
-            $ctrl->setParameter($this, 'target_usr_id', $uid);
-            $unlockUrl = $ctrl->getLinkTarget($this, 'unlockUser');
-            $bypassUrl = $ctrl->getLinkTarget($this, 'generateBypass');
-            $resetUrl = $ctrl->getLinkTarget($this, 'resetUserTwoFactor');
-            $ctrl->setParameter($this, 'target_usr_id', null);
-
+            $hiddenTarget = ['target_usr_id' => (string) $uid];
             $actions = '';
             if ($isLocked || (int) $u['failed_attempts'] > 0) {
-                $actions .= sprintf(
-                    '<a class="btn btn-default btn-xs" href="%s">%s</a> ',
-                    htmlspecialchars($unlockUrl, ENT_QUOTES, 'UTF-8'),
-                    htmlspecialchars($this->txt('cfg_unlock_btn'), ENT_QUOTES, 'UTF-8')
+                $actions .= ilTwoFactorAuthPlugin::renderPostActionButton(
+                    $unlockActionUrl,
+                    $this->txt('cfg_unlock_btn'),
+                    'btn btn-default btn-xs',
+                    null,
+                    $hiddenTarget
                 );
             }
             if ($isEnabled) {
-                $actions .= sprintf(
-                    '<a class="btn btn-info btn-xs" href="%s">%s</a> ',
-                    htmlspecialchars($bypassUrl, ENT_QUOTES, 'UTF-8'),
-                    htmlspecialchars($this->txt('cfg_bypass_btn'), ENT_QUOTES, 'UTF-8')
+                $actions .= ilTwoFactorAuthPlugin::renderPostActionButton(
+                    $bypassActionUrl,
+                    $this->txt('cfg_bypass_btn'),
+                    'btn btn-info btn-xs',
+                    null,
+                    $hiddenTarget
                 );
-                $confirmMsg = sprintf($this->txt('cfg_confirm_user_reset'), $login);
-                $actions .= sprintf(
-                    '<a class="btn btn-danger btn-xs" href="%s" data-twofa-confirm="%s">%s</a>',
-                    htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8'),
-                    htmlspecialchars($confirmMsg, ENT_QUOTES, 'UTF-8'),
-                    htmlspecialchars($this->txt('cfg_user_reset_btn'), ENT_QUOTES, 'UTF-8')
+                $actions .= ilTwoFactorAuthPlugin::renderPostActionButton(
+                    $resetActionUrl,
+                    $this->txt('cfg_user_reset_btn'),
+                    'btn btn-danger btn-xs',
+                    sprintf($this->txt('cfg_confirm_user_reset'), $login),
+                    $hiddenTarget
                 );
             }
 
@@ -236,7 +270,7 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
 
         $tpl->addOnLoadCode(
             "document.addEventListener('click', function (e) {"
-            . " var el = e.target.closest('a[data-twofa-confirm]');"
+            . " var el = e.target.closest('button[data-twofa-confirm]');"
             . " if (el && !window.confirm(el.getAttribute('data-twofa-confirm'))) { e.preventDefault(); }"
             . "});"
         );
@@ -247,9 +281,18 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
     private function unlockUser(): void
     {
         global $DIC;
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken()) {
+            $DIC->ui()->mainTemplate()->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
+            $DIC->ctrl()->redirect($this, 'showUserReset');
+            return;
+        }
+
         $userId = $this->getTargetUserId();
         if ($userId > 0) {
-            ilTwoFactorAuthRepository::fromContainer($DIC)->unlockUser($userId);
+            $repo = ilTwoFactorAuthRepository::fromContainer($DIC);
+            $repo->unlockUser($userId);
+            ilTwoFactorAuthNotificationService::fromContainer($DIC, $this->getPluginObject(), $repo)
+                ->writeSecurityLog($userId, 'admin_unlocked');
             $DIC->ui()->mainTemplate()->setOnScreenMessage('success', $this->txt('cfg_msg_unlocked'), true);
         }
         $DIC->ctrl()->redirect($this, 'showUserReset');
@@ -258,11 +301,21 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
     private function generateBypass(): void
     {
         global $DIC;
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken()) {
+            $DIC->ui()->mainTemplate()->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
+            $DIC->ctrl()->redirect($this, 'showUserReset');
+            return;
+        }
+
         $userId = $this->getTargetUserId();
         if ($userId > 0) {
+            $repo = ilTwoFactorAuthRepository::fromContainer($DIC);
+            $code = $repo->generateBypassCode($userId, 900);
+            ilTwoFactorAuthNotificationService::fromContainer($DIC, $this->getPluginObject(), $repo)
+                ->writeSecurityLog($userId, 'bypass_generated', ['ttl' => 900]);
             ilSession::set('twofa_admin_bypass_info', [
                 'login' => ilObjUser::_lookupLogin($userId),
-                'code' => ilTwoFactorAuthRepository::fromContainer($DIC)->generateBypassCode($userId, 900),
+                'code' => $code,
             ]);
         }
         $DIC->ctrl()->redirect($this, 'showUserReset');
@@ -271,10 +324,16 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
     private function resetUserTwoFactor(): void
     {
         global $DIC;
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken()) {
+            $DIC->ui()->mainTemplate()->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
+            $DIC->ctrl()->redirect($this, 'showUserReset');
+            return;
+        }
+
         $userId = $this->getTargetUserId();
         if ($userId > 0) {
             $repo = ilTwoFactorAuthRepository::fromContainer($DIC);
-			$repo->disableAllTwoFactorForUser($userId);
+            $repo->disableAllTwoFactorForUser($userId);
             ilTwoFactorAuthNotificationService::fromContainer($DIC, $this->getPluginObject(), $repo)
                 ->handleSecurityEvent($userId, 'admin_reset');
             $DIC->ui()->mainTemplate()->setOnScreenMessage('success', $this->txt('cfg_msg_user_reset_ok_generic'), true);
@@ -285,6 +344,12 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
     private function cleanupDatabase(): void
     {
         global $DIC;
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken()) {
+            $DIC->ui()->mainTemplate()->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
+            $DIC->ctrl()->redirect($this, 'showUserReset');
+            return;
+        }
+
         $stats = ilTwoFactorAuthRepository::fromContainer($DIC)->cleanupExpiredData();
         $DIC->ui()->mainTemplate()->setOnScreenMessage(
             'success',
@@ -300,10 +365,12 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
         $DIC->ctrl()->redirect($this, 'showUserReset');
     }
 
-
     private function getTargetUserId(): int
     {
         global $DIC;
+        if ($DIC->http()->wrapper()->post()->has('target_usr_id')) {
+            return $DIC->http()->wrapper()->post()->retrieve('target_usr_id', $DIC->refinery()->kindlyTo()->int());
+        }
         return $DIC->http()->wrapper()->query()->has('target_usr_id')
             ? $DIC->http()->wrapper()->query()->retrieve('target_usr_id', $DIC->refinery()->kindlyTo()->int())
             : 0;
@@ -403,10 +470,26 @@ class ilTwoFactorAuthConfigGUI extends ilPluginConfigGUI
         $webauthn = new ilCheckboxInputGUI($this->txt('cfg_allow_webauthn'), 'allow_webauthn');
         $webauthn->setInfo($this->txt('cfg_allow_webauthn_info'));
         $webauthn->setChecked($repo->isWebAuthnAllowed());
+
+        $webauthnRequireUv = new ilCheckboxInputGUI($this->txt('cfg_webauthn_require_uv'), 'webauthn_require_uv');
+        $webauthnRequireUv->setInfo($this->txt('cfg_webauthn_require_uv_info'));
+        $webauthnRequireUv->setChecked($repo->isWebAuthnUserVerificationRequired());
+        $webauthn->addSubItem($webauthnRequireUv);
         $form->addItem($webauthn);
 
         $emailOtp = new ilCheckboxInputGUI($this->txt('cfg_allow_email_otp'), 'allow_email_otp');
         $emailOtp->setChecked($repo->isEmailOtpAllowed());
+
+        $emailOtpExcludedRoles = new ilCheckboxGroupInputGUI(
+            $this->txt('cfg_email_otp_excluded_roles'),
+            'email_otp_excluded_roles'
+        );
+        foreach ($globalRoles as $roleId => $roleTitle) {
+            $emailOtpExcludedRoles->addOption(new ilCheckboxOption($roleTitle, (string) $roleId));
+        }
+        $emailOtpExcludedRoles->setInfo($this->txt('cfg_email_otp_excluded_roles_info'));
+        $emailOtpExcludedRoles->setValue(array_map('strval', $repo->getEmailOtpExcludedRoleIds()));
+        $emailOtp->addSubItem($emailOtpExcludedRoles);
         $form->addItem($emailOtp);
 
         $secEmails = new ilCheckboxInputGUI($this->txt('cfg_send_security_emails'), 'send_security_emails');

@@ -22,6 +22,8 @@ cfg_col_login#:#Username
 cfg_col_name#:#Name
 cfg_col_status#:#2FA Status
 cfg_confirm_user_reset#:#Are you sure you want to delete all 2FA settings for user '%s'?
+cfg_email_otp_excluded_roles#:#Exclude global roles from E-mail OTP
+cfg_email_otp_excluded_roles_info#:#Users in any selected role (e.g. Administrator) cannot use E-mail OTP as a fallback and must use TOTP, WebAuthn, recovery, or bypass codes.
 cfg_enable_file_logging#:#Log security events to file
 cfg_enabled#:#Enable 2FA globally
 cfg_enforced_auth_types#:#Authentication type:
@@ -53,6 +55,8 @@ cfg_unlock_btn#:#Unlock
 cfg_user_reset_btn#:#Reset 2FA
 cfg_user_search_label#:#Search (username, name, e-mail or authentication type)
 cfg_user_search_title#:#Filter Users
+cfg_webauthn_require_uv#:#Require biometric or PIN verification (User Verification)
+cfg_webauthn_require_uv_info#:#When enabled, WebAuthn requires biometric or device PIN verification. Disable only if older touch-only FIDO U2F keys without PIN must be supported.
 cfg_whitelist_badge#:#Whitelist
 cfg_whitelist_logins#:#Whitelist: exempted usernames
 cfg_whitelist_logins_info#:#Enter usernames (separated by commas or new lines) that are completely exempt from 2FA (no code prompt and no 2FA menu item).
@@ -114,6 +118,8 @@ regen_recovery_btn#:#Regenerate recovery codes
 remember_device_label#:#Remember this device for %d days
 sec_mail_admin_reset_body#:#Hello {login},\n\nAn administrator has reset your two-factor authentication (2FA) settings.\nTime: {time}\n\nIf you did not request this, please contact support immediately!
 sec_mail_admin_reset_subject#:#ILIAS Security Notice: 2FA Reset
+sec_mail_bypass_used_body#:#Hello {login},\n\nA one-time administrator bypass code was used to sign in to your account.\nTime: {time}\nIP address: {ip}\n\nIf you did not request or perform this sign-in, change your password immediately and contact an administrator!
+sec_mail_bypass_used_subject#:#ILIAS Security Notice: Administrator Bypass Code Used
 sec_mail_disabled_body#:#Hello {login},\n\nTwo-factor authentication (2FA) has been disabled on your account.\nTime: {time}\nIP address: {ip}\n\nIf you did not perform this action, change your password immediately and contact an administrator!
 sec_mail_disabled_subject#:#ILIAS Security Notice: 2FA Disabled
 sec_mail_enabled_body#:#Hello {login},\n\nTwo-factor authentication (2FA) has been enabled on your account.\nTime: {time}\nIP address: {ip}\n\nIf you did not perform this action, change your password immediately and contact an administrator!
@@ -124,6 +130,10 @@ sec_mail_recovery_body#:#Hello {login},\n\nA single-use recovery code was used t
 sec_mail_recovery_regen_body#:#Hello {login},\n\n{count} new single-use recovery codes have been generated for your account (previous codes are now invalid).\nTime: {time}\nIP address: {ip}\n\nIf you did not perform this action, change your password immediately and contact an administrator!
 sec_mail_recovery_regen_subject#:#ILIAS Security Notice: New Recovery Codes Generated
 sec_mail_recovery_subject#:#ILIAS Security Notice: Recovery Code Used
+sec_mail_webauthn_added_body#:#Hello {login},\n\nA new biometric / passkey device ({device}) has been added to your account.\nTime: {time}\nIP address: {ip}\n\nIf you did not perform this action, remove the device, change your password immediately, and contact an administrator!
+sec_mail_webauthn_added_subject#:#ILIAS Security Notice: Biometric / Passkey Device Added
+sec_mail_webauthn_deleted_body#:#Hello {login},\n\nA biometric / passkey device ({device}) has been removed from your account.\nTime: {time}\nIP address: {ip}\n\nIf you did not perform this action, change your password immediately and contact an administrator!
+sec_mail_webauthn_deleted_subject#:#ILIAS Security Notice: Biometric / Passkey Device Removed
 send_email_otp_btn#:#Send one-time code via e-mail
 settings_title#:#Two-Factor Authentication Settings
 setup_confirm_title#:#Confirm Activation

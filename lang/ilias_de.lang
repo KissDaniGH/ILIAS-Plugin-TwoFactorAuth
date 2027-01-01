@@ -22,6 +22,8 @@ cfg_col_login#:#Benutzername
 cfg_col_name#:#Name
 cfg_col_status#:#2FA-Status
 cfg_confirm_user_reset#:#Möchten Sie wirklich alle 2FA-Einstellungen für den Benutzer '%s' löschen?
+cfg_email_otp_excluded_roles#:#Globale Rollen von E-Mail-OTP ausschließen
+cfg_email_otp_excluded_roles_info#:#Benutzer in ausgewählten Rollen (z. B. Administrator) können E-Mail-OTP nicht als Fallback nutzen und müssen TOTP, WebAuthn, Wiederherstellungs- oder Bypass-Codes verwenden.
 cfg_enable_file_logging#:#Sicherheitsereignisse in Datei protokollieren
 cfg_enabled#:#2FA global aktivieren
 cfg_enforced_auth_types#:#Authentifizierungstyp:
@@ -53,6 +55,8 @@ cfg_unlock_btn#:#Entsperren
 cfg_user_reset_btn#:#2FA zurücksetzen
 cfg_user_search_label#:#Suche (Benutzername, Name, E-Mail oder Authentifizierungstyp)
 cfg_user_search_title#:#Benutzer filtern
+cfg_webauthn_require_uv#:#Biometrie- oder PIN-Prüfung erzwingen (User Verification)
+cfg_webauthn_require_uv_info#:#Wenn aktiviert, erfordert WebAuthn eine biometrische oder Geräte-PIN-Prüfung. Nur deaktivieren, wenn ältere FIDO-U2F-Schlüssel ohne PIN unterstützt werden müssen.
 cfg_whitelist_badge#:#Whitelist
 cfg_whitelist_logins#:#Ausnahmeliste (Whitelist): ausgenommene Benutzernamen
 cfg_whitelist_logins_info#:#Geben Sie Benutzernamen (zeilenweise oder kommagetrennt) ein, die vollständig von 2FA ausgenommen sind (keine Code-Abfrage und kein 2FA-Menüpunkt).
@@ -114,6 +118,8 @@ regen_recovery_btn#:#Neue Wiederherstellungscodes generieren
 remember_device_label#:#Dieses Gerät für %d Tage merken
 sec_mail_admin_reset_body#:#Hallo {login},\n\nein Systemadministrator hat Ihre 2FA-Einstellungen zurückgesetzt.\nZeitpunkt: {time}\n\nFalls Sie dies nicht angefordert haben, wenden Sie sich bitte umgehend an den Support!
 sec_mail_admin_reset_subject#:#ILIAS Sicherheitshinweis: 2FA zurückgesetzt
+sec_mail_bypass_used_body#:#Hallo {login},\n\nein einmaliger Administrator-Bypass-Code wurde für die Anmeldung an Ihrem Konto verwendet.\nZeitpunkt: {time}\nIP-Adresse: {ip}\n\nFalls Sie diese Anmeldung nicht angefordert oder durchgeführt haben, ändern Sie bitte sofort Ihr Passwort und kontaktieren Sie einen Administrator!
+sec_mail_bypass_used_subject#:#ILIAS Sicherheitshinweis: Administrator-Bypass-Code verwendet
 sec_mail_disabled_body#:#Hallo {login},\n\ndie Zwei-Faktor-Authentifizierung (2FA) wurde für Ihr Konto deaktiviert.\nZeitpunkt: {time}\nIP-Adresse: {ip}\n\nFalls Sie diese Aktion nicht selbst durchgeführt haben, ändern Sie bitte sofort Ihr Passwort und kontaktieren Sie einen Administrator!
 sec_mail_disabled_subject#:#ILIAS Sicherheitshinweis: 2FA deaktiviert
 sec_mail_enabled_body#:#Hallo {login},\n\ndie Zwei-Faktor-Authentifizierung (2FA) wurde für Ihr Konto aktiviert.\nZeitpunkt: {time}\nIP-Adresse: {ip}\n\nFalls Sie diese Aktion nicht selbst durchgeführt haben, ändern Sie bitte sofort Ihr Passwort und kontaktieren Sie einen Administrator!
@@ -124,6 +130,10 @@ sec_mail_recovery_body#:#Hallo {login},\n\nfür die Anmeldung an Ihrem Konto wur
 sec_mail_recovery_regen_body#:#Hallo {login},\n\nfür Ihr Konto wurden {count} neue einmalige Wiederherstellungscodes generiert (bisherige Codes sind nun ungültig).\nZeitpunkt: {time}\nIP-Adresse: {ip}\n\nFalls Sie diese Aktion nicht selbst durchgeführt haben, ändern Sie bitte sofort Ihr Passwort und kontaktieren Sie einen Administrator!
 sec_mail_recovery_regen_subject#:#ILIAS Sicherheitshinweis: Neue Wiederherstellungscodes generiert
 sec_mail_recovery_subject#:#ILIAS Sicherheitshinweis: Wiederherstellungscode verwendet
+sec_mail_webauthn_added_body#:#Hallo {login},\n\nein neues biometrisches Gerät bzw. ein Passkey ({device}) wurde zu Ihrem Konto hinzugefügt.\nZeitpunkt: {time}\nIP-Adresse: {ip}\n\nFalls Sie diese Aktion nicht selbst durchgeführt haben, entfernen Sie das Gerät, ändern Sie sofort Ihr Passwort und kontaktieren Sie einen Administrator!
+sec_mail_webauthn_added_subject#:#ILIAS Sicherheitshinweis: Biometrisches Gerät / Passkey hinzugefügt
+sec_mail_webauthn_deleted_body#:#Hallo {login},\n\nein biometrisches Gerät bzw. ein Passkey ({device}) wurde von Ihrem Konto entfernt.\nZeitpunkt: {time}\nIP-Adresse: {ip}\n\nFalls Sie diese Aktion nicht selbst durchgeführt haben, ändern Sie bitte sofort Ihr Passwort und kontaktieren Sie einen Administrator!
+sec_mail_webauthn_deleted_subject#:#ILIAS Sicherheitshinweis: Biometrisches Gerät / Passkey entfernt
 send_email_otp_btn#:#Einmalcode per E-Mail senden
 settings_title#:#Einstellungen für die Zwei-Faktor-Authentifizierung
 setup_confirm_title#:#Aktivierung bestätigen

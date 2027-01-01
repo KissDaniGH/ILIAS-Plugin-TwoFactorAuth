@@ -22,6 +22,8 @@ cfg_col_login#:#Felhasználónév
 cfg_col_name#:#Név
 cfg_col_status#:#2FA állapot
 cfg_confirm_user_reset#:#Biztos, hogy törli ‘%s’ felhasználó összes 2FA beállítását?
+cfg_email_otp_excluded_roles#:#E-mail OTP alól kizárt globális szerepkörök
+cfg_email_otp_excluded_roles_info#:#A kiválasztott szerepkörökbe (pl. Administrator) tartozó felhasználók nem használhatják tartalékként az e-mailes egyszeri kódot, csak TOTP, WebAuthn, helyreállító vagy bypass kódot.
 cfg_enable_file_logging#:#Biztonsági események naplózása fájlba
 cfg_enabled#:#2FA engedélyezése globálisan
 cfg_enforced_auth_types#:#Hitelesítés módja:
@@ -53,6 +55,8 @@ cfg_unlock_btn#:#Zárolás feloldása
 cfg_user_reset_btn#:#2FA törlése
 cfg_user_search_label#:#Keresés (felhasználónév, név, e-mail vagy hitelesítés típusa)
 cfg_user_search_title#:#Felhasználók szűrése
+cfg_webauthn_require_uv#:#Biometrikus vagy PIN-ellenőrzés megkövetelése (User Verification)
+cfg_webauthn_require_uv_info#:#Bekapcsolva a WebAuthn kötelezően biometriát vagy eszköz-PIN-t kér. Csak akkor kapcsolja ki, ha PIN nélküli, régebbi FIDO U2F kulcsokat is támogatni kell.
 cfg_whitelist_badge#:#Whitelist
 cfg_whitelist_logins#:#Kivétel-lista (Whitelist): mentesített felhasználónevek
 cfg_whitelist_logins_info#:#Soronként vagy vesszővel elválasztva adja meg azokat a felhasználóneveket, akik teljesen mentesülnek a 2FA alól (nem kér kódot és a 2FA menüpont sem látszik náluk).
@@ -114,6 +118,8 @@ regen_recovery_btn#:#Új helyreállító kódok generálása
 remember_device_label#:#Eszköz megjegyzése %d napig
 sec_mail_admin_reset_body#:#Kedves {login}!\n\nEgy rendszeradminisztrátor törölte (alaphelyzetbe állította) a 2FA beállításait.\nIdőpont: {time}\n\nHa nem Ön kérte ezt, azonnal lépjen kapcsolatba az ügyfélszolgálattal!
 sec_mail_admin_reset_subject#:#ILIAS biztonsági értesítés: 2FA alaphelyzetbe állítva
+sec_mail_bypass_used_body#:#Kedves {login}!\n\nEgy egyszer használatos adminisztrátori bypass kóddal léptek be a fiókjába.\nIdőpont: {time}\nIP-cím: {ip}\n\nHa nem Ön kérte vagy végezte ezt a belépést, azonnal változtasson jelszót és lépjen kapcsolatba az adminisztrátorral!
+sec_mail_bypass_used_subject#:#ILIAS biztonsági értesítés: adminisztrátori bypass kód felhasználva
 sec_mail_disabled_body#:#Kedves {login}!\n\nA kétlépcsős azonosítás (2FA) kikapcsolásra került a fiókjában.\nIdőpont: {time}\nIP-cím: {ip}\n\nHa nem Ön végezte ezt a műveletet, azonnal változtasson jelszót és lépjen kapcsolatba az adminisztrátorral!
 sec_mail_disabled_subject#:#ILIAS biztonsági értesítés: 2FA kikapcsolva
 sec_mail_enabled_body#:#Kedves {login}!\n\nA kétlépcsős azonosítás (2FA) bekapcsolásra került a fiókjában.\nIdőpont: {time}\nIP-cím: {ip}\n\nHa nem Ön végezte ezt a műveletet, azonnal változtasson jelszót és lépjen kapcsolatba az adminisztrátorral!
@@ -124,6 +130,10 @@ sec_mail_recovery_body#:#Kedves {login}!\n\nEgy egyszer használatos helyreáll�
 sec_mail_recovery_regen_body#:#Kedves {login}!\n\nA fiókjában {count} db új egyszer használatos helyreállító kód került legenerálásra (a korábbi kódok érvénytelenné váltak).\nIdőpont: {time}\nIP-cím: {ip}\n\nHa nem Ön végezte ezt a műveletet, azonnal változtasson jelszót és lépjen kapcsolatba az adminisztrátorral!
 sec_mail_recovery_regen_subject#:#ILIAS biztonsági értesítés: új helyreállító kódok generálva
 sec_mail_recovery_subject#:#ILIAS biztonsági értesítés: helyreállító kód felhasználva
+sec_mail_webauthn_added_body#:#Kedves {login}!\n\nEgy új biometrikus / Passkey eszköz ({device}) lett hozzáadva a fiókjához.\nIdőpont: {time}\nIP-cím: {ip}\n\nHa nem Ön végezte ezt a műveletet, törölje az eszközt, azonnal változtasson jelszót és lépjen kapcsolatba az adminisztrátorral!
+sec_mail_webauthn_added_subject#:#ILIAS biztonsági értesítés: biometrikus eszköz / Passkey hozzáadva
+sec_mail_webauthn_deleted_body#:#Kedves {login}!\n\nEgy biometrikus / Passkey eszköz ({device}) eltávolításra került a fiókjából.\nIdőpont: {time}\nIP-cím: {ip}\n\nHa nem Ön végezte ezt a műveletet, azonnal változtasson jelszót és lépjen kapcsolatba az adminisztrátorral!
+sec_mail_webauthn_deleted_subject#:#ILIAS biztonsági értesítés: biometrikus eszköz / Passkey eltávolítva
 send_email_otp_btn#:#Egyszeri kód küldése e-mailben
 settings_title#:#Kétlépcsős azonosítás beállításai
 setup_confirm_title#:#Aktiválás megerősítése

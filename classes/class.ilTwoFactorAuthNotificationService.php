@@ -79,6 +79,7 @@ class ilTwoFactorAuthNotificationService
         $login = $this->sanitizeLogValue((string) ilObjUser::_lookupLogin($userId));
         $ip = $this->sanitizeLogValue((string) ($_SERVER['REMOTE_ADDR'] ?? '-'));
         $event = $this->sanitizeLogValue($eventType);
+        $actorId = isset($this->dic['ilUser']) ? (int) $this->dic->user()->getId() : 0;
 
         $parts = [
             '[' . date('c') . ']',
@@ -95,8 +96,24 @@ class ilTwoFactorAuthNotificationService
             $parts[] = 'count=' . (int) $context['count'];
         } elseif ($eventType === 'locked_out' && isset($context['seconds'])) {
             $parts[] = 'seconds=' . (int) $context['seconds'];
-        } elseif ($eventType === 'admin_reset' && isset($this->dic['ilUser'])) {
-            $parts[] = 'actor_usr_id=' . (int) $this->dic->user()->getId();
+        } elseif (in_array($eventType, ['admin_reset', 'admin_unlocked'], true) && $actorId > 0) {
+            $parts[] = 'actor_usr_id=' . $actorId;
+        } elseif ($eventType === 'bypass_generated') {
+            if ($actorId > 0) {
+                $parts[] = 'actor_usr_id=' . $actorId;
+            }
+            if (isset($context['ttl'])) {
+                $parts[] = 'ttl=' . (int) $context['ttl'];
+            }
+        } elseif ($eventType === 'config_changed') {
+            if (isset($context['enabled'])) {
+                $parts[] = 'enabled=' . (int) $context['enabled'];
+            }
+            if (isset($context['mode'])) {
+                $parts[] = 'mode="' . $this->sanitizeLogValue((string) $context['mode']) . '"';
+            }
+        } elseif (in_array($eventType, ['webauthn_added', 'webauthn_deleted'], true) && isset($context['device'])) {
+            $parts[] = 'device="' . $this->sanitizeLogValue((string) $context['device']) . '"';
         }
 
         $line = implode(' ', $parts) . PHP_EOL;
@@ -132,6 +149,7 @@ class ilTwoFactorAuthNotificationService
             '{remaining}' => (string) ($context['remaining'] ?? '0'),
             '{count}' => (string) ($context['count'] ?? '8'),
             '{seconds}' => (string) ($context['seconds'] ?? '0'),
+            '{device}' => (string) ($context['device'] ?? '-'),
         ];
 
         [$subjectKey, $bodyKey] = match ($eventType) {
@@ -141,6 +159,9 @@ class ilTwoFactorAuthNotificationService
             'recovery_regenerated' => ['sec_mail_recovery_regen_subject', 'sec_mail_recovery_regen_body'],
             'locked_out' => ['sec_mail_locked_subject', 'sec_mail_locked_body'],
             'admin_reset' => ['sec_mail_admin_reset_subject', 'sec_mail_admin_reset_body'],
+            'webauthn_added' => ['sec_mail_webauthn_added_subject', 'sec_mail_webauthn_added_body'],
+            'webauthn_deleted' => ['sec_mail_webauthn_deleted_subject', 'sec_mail_webauthn_deleted_body'],
+            'bypass_used' => ['sec_mail_bypass_used_subject', 'sec_mail_bypass_used_body'],
             default => ['', ''],
         };
 
@@ -192,7 +213,7 @@ class ilTwoFactorAuthNotificationService
 
     private function sanitizeLogValue(string $value): string
     {
-        return str_replace(["\r", "\n", "\t", "\0", '"'], [' ', ' ', ' ', '', "'"], trim($value));
+        return str_replace(["\r", "\n", "\t", "\0", '"', '<', '>'], [' ', ' ', ' ', '', "'", '', ''], trim($value));
     }
 
     private function txt(string $key): string

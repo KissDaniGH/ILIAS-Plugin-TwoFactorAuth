@@ -36,6 +36,11 @@ class ilTwoFactorAuthGUI
     {
         global $DIC;
 
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken()) {
+            $this->ctrl->redirect($this, 'showChallenge');
+            return;
+        }
+
         $oldSid = session_id();
 
         ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_UID);
@@ -45,6 +50,7 @@ class ilTwoFactorAuthGUI
         ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_LOGIN_NOTIFIED_SID);
         ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_FAILED_NOTIFIED);
         ilSession::clear('twofa_pending_secret');
+        ilSession::clear('twofa_csrf_token');
 
         if (defined(ilSession::class . '::SESSION_CLOSE_USER')) {
             ilSession::setClosingContext(ilSession::SESSION_CLOSE_USER);
@@ -107,6 +113,45 @@ class ilTwoFactorAuthGUI
         }
 
         $cmd = $this->ctrl->getCmd('showSettings');
+        $hasAny2FA = $this->repo->hasAnyTwoFactorForUser($userId);
+        $isVerified = $this->isSessionVerified($userId);
+        $isMandatory = $this->repo->isMandatoryForUser($userId, $this->user);
+
+        if ($hasAny2FA && !$isVerified) {
+            $challengeAllowed = [
+                'showChallenge',
+                'verifyChallenge',
+                'webauthnAuthOptions',
+                'webauthnAuthVerify',
+                'sendEmailOtp',
+                'cancelAndLogout',
+            ];
+            if (!in_array($cmd, $challengeAllowed, true)) {
+                if (str_starts_with($cmd, 'webauthn')) {
+                    $this->sendJson(['ok' => false, 'error' => $this->txt('err_invalid_code')], 403);
+                    return;
+                }
+                $this->ctrl->redirect($this, 'showChallenge');
+                return;
+            }
+        } elseif (!$hasAny2FA && $isMandatory && !$isVerified) {
+            $setupAllowed = [
+                'showSetup',
+                'confirmSetup',
+                'webauthnRegOptions',
+                'webauthnRegVerify',
+                'cancelAndLogout',
+            ];
+            if (!in_array($cmd, $setupAllowed, true)) {
+                if (str_starts_with($cmd, 'webauthn')) {
+                    $this->sendJson(['ok' => false, 'error' => $this->txt('err_invalid_code')], 403);
+                    return;
+                }
+                $this->ctrl->redirect($this, 'showSetup');
+                return;
+            }
+        }
+
         $allowed = [
             'showChallenge',
             'verifyChallenge',
@@ -130,7 +175,7 @@ class ilTwoFactorAuthGUI
         ];
 
         if (!in_array($cmd, $allowed, true)) {
-            $cmd = 'showSettings';
+            $cmd = ($hasAny2FA && !$isVerified) ? 'showChallenge' : 'showSettings';
         }
 
         $this->$cmd();
@@ -155,14 +200,14 @@ class ilTwoFactorAuthGUI
 
         $html .= $this->buildChallengeForm()->getHTML();
 
-        if ($this->repo->isEmailOtpAllowed() && $this->user->getEmail() !== '') {
+        if ($this->repo->isEmailOtpAllowedForUser($userId) && $this->user->getEmail() !== '') {
             $limit = $this->repo->canSendEmailOtp($userId);
             if ($limit['allowed']) {
-                $html .= sprintf(
-                    '<div class="ilFormFooter"><a class="btn btn-default" href="%s">%s</a></div>',
-                    htmlspecialchars($this->ctrl->getLinkTarget($this, 'sendEmailOtp'), ENT_QUOTES, 'UTF-8'),
-                    htmlspecialchars($this->txt('send_email_otp_btn'), ENT_QUOTES, 'UTF-8')
-                );
+                $html .= '<div class="ilFormFooter">' . ilTwoFactorAuthPlugin::renderPostActionButton(
+                    $this->ctrl->getFormAction($this, 'sendEmailOtp'),
+                    $this->txt('send_email_otp_btn'),
+                    'btn btn-default'
+                ) . '</div>';
             } else {
                 $msgKey = $limit['reason'] === 'hourly_limit' ? 'err_email_otp_hourly_limit' : 'err_email_otp_cooldown';
                 $html .= sprintf(
@@ -172,11 +217,12 @@ class ilTwoFactorAuthGUI
             }
         }
 
-        $html .= sprintf(
-            '<div style="margin-top:16px;"><a href="%s">%s</a></div>',
-            htmlspecialchars($this->ctrl->getLinkTarget($this, 'cancelAndLogout'), ENT_QUOTES, 'UTF-8'),
-            htmlspecialchars($this->txt('cancel_and_logout'), ENT_QUOTES, 'UTF-8')
-        );
+        $html .= '<div style="margin-top:16px;">' . ilTwoFactorAuthPlugin::renderPostActionButton(
+            $this->ctrl->getFormAction($this, 'cancelAndLogout'),
+            $this->txt('cancel_and_logout'),
+            'btn btn-link'
+        ) . '</div>';
+
         $this->tpl->setContent($html);
         $this->tpl->printToStdout();
     }
@@ -209,7 +255,7 @@ class ilTwoFactorAuthGUI
             return;
         }
 
-        if ($this->repo->isEmailOtpAllowed() && $this->repo->verifyEmailOtp($userId, $code)) {
+        if ($this->repo->isEmailOtpAllowedForUser($userId) && $this->repo->verifyEmailOtp($userId, $code)) {
             $this->completeVerification($userId, $rememberDevice);
             return;
         }
@@ -224,6 +270,7 @@ class ilTwoFactorAuthGUI
         }
 
         if ($this->repo->consumeBypassCode($userId, $code)) {
+            $this->notificationService->handleSecurityEvent($userId, 'bypass_used');
             $this->tpl->setOnScreenMessage('info', $this->txt('msg_bypass_used'), true);
             $this->completeVerification($userId, false);
             return;
@@ -245,10 +292,22 @@ class ilTwoFactorAuthGUI
 
     public function sendEmailOtp(): void
     {
-        $userId = (int) $this->user->getId();
-        $recipient = trim((string) $this->user->getEmail());
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken()) {
+            $this->tpl->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
+            $this->ctrl->redirect($this, 'showChallenge');
+            return;
+        }
 
-        if (!$this->repo->isEmailOtpAllowed() || $recipient === '') {
+        $userId = (int) $this->user->getId();
+        $lockRemaining = $this->repo->isLockedOut($userId);
+        if ($lockRemaining > 0) {
+            $this->tpl->setOnScreenMessage('failure', sprintf($this->txt('err_locked_out'), $lockRemaining), true);
+            $this->ctrl->redirect($this, 'showChallenge');
+            return;
+        }
+
+        $recipient = trim((string) $this->user->getEmail());
+        if (!$this->repo->isEmailOtpAllowedForUser($userId) || $recipient === '') {
             $this->tpl->setOnScreenMessage('failure', $this->txt('err_email_otp_disabled'), true);
             $this->ctrl->redirect($this, 'showChallenge');
             return;
@@ -293,6 +352,11 @@ class ilTwoFactorAuthGUI
     public function showSetup(): void
     {
         $userId = (int) $this->user->getId();
+        if ($this->repo->isTwoFactorEnabledForUser($userId)) {
+            $this->ctrl->redirect($this, 'showSettings');
+            return;
+        }
+
         $secret = (string) ilSession::get('twofa_pending_secret');
         if ($secret === '') {
             $secret = $this->totp->generateSecret();
@@ -327,11 +391,11 @@ class ilTwoFactorAuthGUI
             htmlspecialchars($secret, ENT_QUOTES, 'UTF-8')
         );
 
-        $cancelHtml = sprintf(
-            '<div style="margin-top:16px;"><a href="%s">%s</a></div>',
-            htmlspecialchars($this->ctrl->getLinkTarget($this, 'cancelAndLogout'), ENT_QUOTES, 'UTF-8'),
-            htmlspecialchars($this->txt('cancel_and_logout'), ENT_QUOTES, 'UTF-8')
-        );
+        $cancelHtml = '<div style="margin-top:16px;">' . ilTwoFactorAuthPlugin::renderPostActionButton(
+            $this->ctrl->getFormAction($this, 'cancelAndLogout'),
+            $this->txt('cancel_and_logout'),
+            'btn btn-link'
+        ) . '</div>';
 
         $this->tpl->setContent($webAuthnHtml . $totpInfoHtml . $this->buildSetupForm()->getHTML() . $cancelHtml);
         $this->tpl->printToStdout();
@@ -340,6 +404,18 @@ class ilTwoFactorAuthGUI
     public function confirmSetup(): void
     {
         $userId = (int) $this->user->getId();
+        if ($this->repo->isTwoFactorEnabledForUser($userId)) {
+            $this->ctrl->redirect($this, 'showSettings');
+            return;
+        }
+
+        $lockRemaining = $this->repo->isLockedOut($userId);
+        if ($lockRemaining > 0) {
+            $this->tpl->setOnScreenMessage('failure', sprintf($this->txt('err_locked_out'), $lockRemaining), true);
+            $this->ctrl->redirect($this, 'showSetup');
+            return;
+        }
+
         $secret = (string) ilSession::get('twofa_pending_secret');
         if ($secret === '') {
             $this->ctrl->redirect($this, 'showSetup');
@@ -354,6 +430,11 @@ class ilTwoFactorAuthGUI
 
         $timestep = $this->totp->verifyCode($secret, trim((string) $form->getInput('totp_code')), 0);
         if ($timestep === null) {
+            if ($this->repo->recordFailedAttempt($userId)) {
+                $this->notificationService->handleSecurityEvent($userId, 'locked_out', [
+                    'seconds' => $this->repo->getLockoutSeconds(),
+                ]);
+            }
             $this->tpl->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
             $this->ctrl->redirect($this, 'showSetup');
             return;
@@ -522,8 +603,20 @@ JS);
             return;
         }
 
+        $lockRemaining = $this->repo->isLockedOut($userId);
+        if ($lockRemaining > 0) {
+            $this->tpl->setOnScreenMessage('failure', sprintf($this->txt('err_locked_out'), $lockRemaining), true);
+            $this->ctrl->redirect($this, 'confirmRegenerateForm');
+            return;
+        }
+
         $form = $this->buildTotpConfirmForm('regenerateRecoveryCodes', $this->txt('regen_recovery_btn'));
         if (!$form->checkInput() || !$this->verifyCurrentUserTotp($userId, (string) $form->getInput('totp_code'))) {
+            if ($this->repo->recordFailedAttempt($userId)) {
+                $this->notificationService->handleSecurityEvent($userId, 'locked_out', [
+                    'seconds' => $this->repo->getLockoutSeconds(),
+                ]);
+            }
             $this->tpl->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
             $this->ctrl->redirect($this, 'confirmRegenerateForm');
             return;
@@ -588,8 +681,20 @@ JS);
             return;
         }
 
+        $lockRemaining = $this->repo->isLockedOut($userId);
+        if ($lockRemaining > 0) {
+            $this->tpl->setOnScreenMessage('failure', sprintf($this->txt('err_locked_out'), $lockRemaining), true);
+            $this->ctrl->redirect($this, 'confirmDisableForm');
+            return;
+        }
+
         $form = $this->buildTotpConfirmForm('disableTwoFactor', $this->txt('disable_btn'));
         if (!$form->checkInput() || !$this->verifyCurrentUserTotp($userId, (string) $form->getInput('totp_code'))) {
+            if ($this->repo->recordFailedAttempt($userId)) {
+                $this->notificationService->handleSecurityEvent($userId, 'locked_out', [
+                    'seconds' => $this->repo->getLockoutSeconds(),
+                ]);
+            }
             $this->tpl->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
             $this->ctrl->redirect($this, 'confirmDisableForm');
             return;
@@ -610,10 +715,22 @@ JS);
 
     public function revokeDevice(): void
     {
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken()) {
+            $this->tpl->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
+            $this->ctrl->redirect($this, 'showSettings');
+            return;
+        }
+
         global $DIC;
         $userId = (int) $this->user->getId();
-        if ($DIC->http()->wrapper()->query()->has('dev_id')) {
+        $devId = 0;
+        if ($DIC->http()->wrapper()->post()->has('dev_id')) {
+            $devId = $DIC->http()->wrapper()->post()->retrieve('dev_id', $DIC->refinery()->kindlyTo()->int());
+        } elseif ($DIC->http()->wrapper()->query()->has('dev_id')) {
             $devId = $DIC->http()->wrapper()->query()->retrieve('dev_id', $DIC->refinery()->kindlyTo()->int());
+        }
+
+        if ($devId > 0) {
             $this->deviceService->revokeDevice($userId, $devId);
             $this->tpl->setOnScreenMessage('success', $this->txt('msg_device_revoked'), true);
         }
@@ -622,6 +739,12 @@ JS);
 
     public function revokeAllDevices(): void
     {
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken()) {
+            $this->tpl->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
+            $this->ctrl->redirect($this, 'showSettings');
+            return;
+        }
+
         $this->deviceService->revokeAllForUser((int) $this->user->getId());
         $this->tpl->setOnScreenMessage('success', $this->txt('msg_all_devices_revoked'), true);
         $this->ctrl->redirect($this, 'showSettings');
@@ -629,26 +752,45 @@ JS);
 
     public function webauthnRegOptions(): void
     {
+        $csrfHeader = (string) ($_SERVER['HTTP_X_TWOFA_CSRF'] ?? '');
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken($csrfHeader)) {
+            $this->sendJson(['ok' => false, 'error' => $this->txt('err_invalid_code')], 403);
+            return;
+        }
+
         try {
             if (!$this->repo->isWebAuthnAllowed() || !$this->webAuthnService->isLibraryAvailable()) {
-                $this->sendJson(['ok' => false, 'error' => $this->txt('webauthn_unavailable')], 400);
+                $this->sendJson(['ok' => false, 'error' => $this->txt('webauthn_unavailable')], 403);
                 return;
             }
             $args = $this->webAuthnService->createRegistrationOptions($this->user);
             $this->sendJson(['ok' => true, 'publicKey' => $args->publicKey]);
         } catch (Throwable $e) {
-            $this->sendJson(['ok' => false, 'error' => $e->getMessage()], 400);
+            global $DIC;
+            $DIC->logger()->root()->warning('2FA WebAuthn regOptions error: ' . $e->getMessage());
+            $this->sendJson(['ok' => false, 'error' => $this->txt('webauthn_unavailable')], 400);
         }
     }
 
     public function webauthnRegVerify(): void
     {
+        $csrfHeader = (string) ($_SERVER['HTTP_X_TWOFA_CSRF'] ?? '');
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken($csrfHeader)) {
+            $this->sendJson(['ok' => false, 'error' => $this->txt('err_invalid_code')], 403);
+            return;
+        }
+
+        if (!$this->repo->isWebAuthnAllowed() || !$this->webAuthnService->isLibraryAvailable()) {
+            $this->sendJson(['ok' => false, 'error' => $this->txt('webauthn_unavailable')], 403);
+            return;
+        }
+
         try {
             $userId = (int) $this->user->getId();
             $payload = $this->readJsonBody();
             $wasActiveBefore = $this->repo->hasAnyTwoFactorForUser($userId);
 
-            $this->webAuthnService->finishRegistration(
+            $deviceLabel = $this->webAuthnService->finishRegistration(
                 $userId,
                 $payload,
                 (string) ($payload['deviceLabel'] ?? '')
@@ -661,7 +803,10 @@ JS);
             }
 
             if (!$wasActiveBefore) {
+                $this->notificationService->writeSecurityLog($userId, 'webauthn_added', ['device' => $deviceLabel]);
                 $this->notificationService->handleSecurityEvent($userId, 'enabled');
+            } else {
+                $this->notificationService->handleSecurityEvent($userId, 'webauthn_added', ['device' => $deviceLabel]);
             }
 
             $this->markSessionVerified($userId);
@@ -670,12 +815,25 @@ JS);
                 'redirect' => $this->ctrl->getLinkTarget($this, 'showSettings', '', false, false),
             ]);
         } catch (Throwable $e) {
-            $this->sendJson(['ok' => false, 'error' => $e->getMessage()], 400);
+            global $DIC;
+            $DIC->logger()->root()->warning('2FA WebAuthn regVerify error: ' . $e->getMessage());
+            $this->sendJson(['ok' => false, 'error' => $this->txt('err_invalid_code')], 400);
         }
     }
 
     public function webauthnAuthOptions(): void
     {
+        $csrfHeader = (string) ($_SERVER['HTTP_X_TWOFA_CSRF'] ?? '');
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken($csrfHeader)) {
+            $this->sendJson(['ok' => false, 'error' => $this->txt('err_invalid_code')], 403);
+            return;
+        }
+
+        if (!$this->repo->isWebAuthnAllowed() || !$this->webAuthnService->isLibraryAvailable()) {
+            $this->sendJson(['ok' => false, 'error' => $this->txt('webauthn_unavailable')], 403);
+            return;
+        }
+
         try {
             $userId = (int) $this->user->getId();
             $lockRemaining = $this->repo->isLockedOut($userId);
@@ -686,12 +844,25 @@ JS);
             $args = $this->webAuthnService->createAuthenticationOptions($userId);
             $this->sendJson(['ok' => true, 'publicKey' => $args->publicKey]);
         } catch (Throwable $e) {
-            $this->sendJson(['ok' => false, 'error' => $e->getMessage()], 400);
+            global $DIC;
+            $DIC->logger()->root()->warning('2FA WebAuthn authOptions error: ' . $e->getMessage());
+            $this->sendJson(['ok' => false, 'error' => $this->txt('webauthn_unavailable')], 400);
         }
     }
 
     public function webauthnAuthVerify(): void
     {
+        $csrfHeader = (string) ($_SERVER['HTTP_X_TWOFA_CSRF'] ?? '');
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken($csrfHeader)) {
+            $this->sendJson(['ok' => false, 'error' => $this->txt('err_invalid_code')], 403);
+            return;
+        }
+
+        if (!$this->repo->isWebAuthnAllowed() || !$this->webAuthnService->isLibraryAvailable()) {
+            $this->sendJson(['ok' => false, 'error' => $this->txt('webauthn_unavailable')], 403);
+            return;
+        }
+
         $userId = (int) $this->user->getId();
         $lockRemaining = $this->repo->isLockedOut($userId);
         if ($lockRemaining > 0) {
@@ -727,7 +898,8 @@ JS);
                 return;
             }
         } catch (Throwable $e) {
-            // alább hibakezelés
+            global $DIC;
+            $DIC->logger()->root()->warning('2FA WebAuthn authVerify error: ' . $e->getMessage());
         }
 
         if (!ilSession::get(ilTwoFactorAuthUIHookGUI::SESSION_FAILED_NOTIFIED)) {
@@ -744,11 +916,20 @@ JS);
 
     public function deleteWebAuthnKey(): void
     {
+        if (!ilTwoFactorAuthPlugin::verifyPostCsrfToken()) {
+            $this->tpl->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
+            $this->ctrl->redirect($this, 'showSettings');
+            return;
+        }
+
         global $DIC;
         $userId = (int) $this->user->getId();
-        $keyId = $DIC->http()->wrapper()->query()->has('wkey_id')
-            ? $DIC->http()->wrapper()->query()->retrieve('wkey_id', $DIC->refinery()->kindlyTo()->int())
-            : 0;
+        $keyId = 0;
+        if ($DIC->http()->wrapper()->post()->has('wkey_id')) {
+            $keyId = $DIC->http()->wrapper()->post()->retrieve('wkey_id', $DIC->refinery()->kindlyTo()->int());
+        } elseif ($DIC->http()->wrapper()->query()->has('wkey_id')) {
+            $keyId = $DIC->http()->wrapper()->query()->retrieve('wkey_id', $DIC->refinery()->kindlyTo()->int());
+        }
 
         if ($keyId > 0) {
             $totpEnabled = $this->repo->isTwoFactorEnabledForUser($userId);
@@ -760,13 +941,68 @@ JS);
                 return;
             }
 
+            if ($totpEnabled) {
+                $lockRemaining = $this->repo->isLockedOut($userId);
+                if ($lockRemaining > 0) {
+                    $this->tpl->setOnScreenMessage('failure', sprintf($this->txt('err_locked_out'), $lockRemaining), true);
+                    $this->ctrl->redirect($this, 'showSettings');
+                    return;
+                }
+
+                if (!$DIC->http()->wrapper()->post()->has('totp_code')) {
+                    $this->tpl->loadStandardTemplate();
+                    $this->tpl->setTitle($this->txt('webauthn_delete_btn'));
+                    $form = $this->buildTotpConfirmForm(
+                        'deleteWebAuthnKey',
+                        $this->txt('webauthn_delete_btn'),
+                        [
+                            'wkey_id' => (string) $keyId,
+                            'twofa_csrf' => ilTwoFactorAuthPlugin::getCsrfToken(),
+                        ]
+                    );
+                    $backUrl = $this->ctrl->getLinkTarget($this, 'showSettings');
+                    $this->tpl->setContent(
+                        $form->getHTML() . sprintf(
+                            '<p style="margin-top:12px;"><a href="%s">&larr; %s</a></p>',
+                            htmlspecialchars($backUrl, ENT_QUOTES, 'UTF-8'),
+                            htmlspecialchars($this->txt('back_to_settings'), ENT_QUOTES, 'UTF-8')
+                        )
+                    );
+                    $this->tpl->printToStdout();
+                    return;
+                }
+
+                $form = $this->buildTotpConfirmForm(
+                    'deleteWebAuthnKey',
+                    $this->txt('webauthn_delete_btn'),
+                    [
+                        'wkey_id' => (string) $keyId,
+                        'twofa_csrf' => ilTwoFactorAuthPlugin::getCsrfToken(),
+                    ]
+                );
+                if (!$form->checkInput() || !$this->verifyCurrentUserTotp($userId, (string) $form->getInput('totp_code'))) {
+                    if ($this->repo->recordFailedAttempt($userId)) {
+                        $this->notificationService->handleSecurityEvent($userId, 'locked_out', [
+                            'seconds' => $this->repo->getLockoutSeconds(),
+                        ]);
+                    }
+                    $this->tpl->setOnScreenMessage('failure', $this->txt('err_invalid_code'), true);
+                    $this->ctrl->redirect($this, 'showSettings');
+                    return;
+                }
+            }
+
+            $deviceLabel = $this->webAuthnService->getCredentialLabel($userId, $keyId);
             $this->webAuthnService->deleteCredential($userId, $keyId);
             if (!$totpEnabled && $count <= 1) {
                 $this->repo->disableUserTotp($userId);
                 $this->deviceService->revokeAllForUser($userId);
+                $this->notificationService->writeSecurityLog($userId, 'webauthn_deleted', ['device' => $deviceLabel]);
                 $this->notificationService->handleSecurityEvent($userId, 'disabled');
                 ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_UID);
                 ilSession::clear(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_SID);
+            } else {
+                $this->notificationService->handleSecurityEvent($userId, 'webauthn_deleted', ['device' => $deviceLabel]);
             }
             $this->tpl->setOnScreenMessage('success', $this->txt('msg_webauthn_deleted'), true);
         }
@@ -816,31 +1052,37 @@ JS);
             . '<th>' . htmlspecialchars($this->txt('dev_col_action'), ENT_QUOTES, 'UTF-8') . '</th>'
             . '</tr></thead><tbody>';
 
+        $revokeActionUrl = $this->ctrl->getFormAction($this, 'revokeDevice');
         foreach ($devices as $dev) {
             $badge = $this->deviceService->isCurrentBrowserDevice((string) $dev['selector'])
                 ? ' <span class="label label-info">' . htmlspecialchars($this->txt('dev_current_badge'), ENT_QUOTES, 'UTF-8') . '</span>'
                 : '';
 
-            $this->ctrl->setParameter($this, 'dev_id', (int) $dev['id']);
-            $revokeUrl = $this->ctrl->getLinkTarget($this, 'revokeDevice');
-            $this->ctrl->setParameter($this, 'dev_id', null);
+            $revokeBtn = ilTwoFactorAuthPlugin::renderPostActionButton(
+                $revokeActionUrl,
+                $this->txt('dev_revoke_btn'),
+                'btn btn-default btn-xs',
+                null,
+                ['dev_id' => (string) (int) $dev['id']]
+            );
 
             $html .= sprintf(
-                '<tr><td>%s%s</td><td>%s</td><td>%s</td><td><a class="btn btn-default btn-xs" href="%s">%s</a></td></tr>',
+                '<tr><td>%s%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
                 htmlspecialchars(substr((string) $dev['user_agent'], 0, 90), ENT_QUOTES, 'UTF-8'),
                 $badge,
                 htmlspecialchars((string) $dev['ip_address'], ENT_QUOTES, 'UTF-8'),
                 date('Y-m-d H:i', (int) $dev['expires_at']),
-                htmlspecialchars($revokeUrl, ENT_QUOTES, 'UTF-8'),
-                htmlspecialchars($this->txt('dev_revoke_btn'), ENT_QUOTES, 'UTF-8')
+                $revokeBtn
             );
         }
 
-        return $html . sprintf(
-            '</tbody></table><p><a class="btn btn-warning btn-sm" href="%s">%s</a></p>',
-            htmlspecialchars($this->ctrl->getLinkTarget($this, 'revokeAllDevices'), ENT_QUOTES, 'UTF-8'),
-            htmlspecialchars($this->txt('dev_revoke_all_btn'), ENT_QUOTES, 'UTF-8')
+        $revokeAllBtn = ilTwoFactorAuthPlugin::renderPostActionButton(
+            $this->ctrl->getFormAction($this, 'revokeAllDevices'),
+            $this->txt('dev_revoke_all_btn'),
+            'btn btn-warning btn-sm'
         );
+
+        return $html . '</tbody></table><p>' . $revokeAllBtn . '</p>';
     }
 
     private function buildChallengeForm(): ilPropertyFormGUI
@@ -878,11 +1120,20 @@ JS);
         return $form;
     }
 
-    private function buildTotpConfirmForm(string $cmd, string $btnLabel): ilPropertyFormGUI
+    /**
+     * @param array<string, string> $hiddenFields
+     */
+    private function buildTotpConfirmForm(string $cmd, string $btnLabel, array $hiddenFields = []): ilPropertyFormGUI
     {
         $form = new ilPropertyFormGUI();
         $form->setFormAction($this->ctrl->getFormAction($this, $cmd));
         $form->setTitle($this->txt('totp_confirm_title'));
+
+        foreach ($hiddenFields as $name => $value) {
+            $hidden = new ilHiddenInputGUI((string) $name);
+            $hidden->setValue((string) $value);
+            $form->addItem($hidden);
+        }
 
         $codeInput = new ilTextInputGUI($this->txt('totp_code_label'), 'totp_code');
         $codeInput->setRequired(true);
@@ -909,7 +1160,7 @@ JS);
      */
     private function readJsonBody(): array
     {
-        $raw = (string) file_get_contents('php://input');
+        $raw = (string) file_get_contents('php://input', false, null, 0, 65536);
         $decoded = json_decode($raw, true);
         return is_array($decoded) ? $decoded : [];
     }
@@ -922,11 +1173,13 @@ JS);
 
         $optUrl = $this->ctrl->getLinkTarget($this, 'webauthnAuthOptions', '', false, false);
         $verUrl = $this->ctrl->getLinkTarget($this, 'webauthnAuthVerify', '', false, false);
+        $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_THROW_ON_ERROR;
 
         $this->tpl->addOnLoadCode(sprintf(<<<'JS'
 (function () {
     var btn = document.getElementById('twofa-webauthn-login-btn');
     var status = document.getElementById('twofa-webauthn-login-status');
+    var csrfToken = %s;
     if (!btn || !window.PublicKeyCredential || !navigator.credentials) {
         if (btn) { btn.style.display = 'none'; }
         return;
@@ -948,7 +1201,11 @@ JS);
     btn.addEventListener('click', function () {
         btn.disabled = true;
         status.textContent = '';
-        fetch(%s, { method: 'POST', credentials: 'same-origin' })
+        fetch(%s, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-TwoFA-CSRF': csrfToken }
+        })
             .then(function (r) { return r.json(); })
             .then(function (res) {
                 if (!res.ok) { throw new Error(res.error || 'Error'); }
@@ -967,7 +1224,10 @@ JS);
                 return fetch(%s, {
                     method: 'POST',
                     credentials: 'same-origin',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-TwoFA-CSRF': csrfToken
+                    },
                     body: JSON.stringify({
                         id: bufToB64url(cred.rawId),
                         clientDataJSON: bufToB64url(cred.response.clientDataJSON),
@@ -989,8 +1249,9 @@ JS);
     });
 })();
 JS,
-            json_encode($optUrl),
-            json_encode($verUrl)
+            json_encode(ilTwoFactorAuthPlugin::getCsrfToken(), $jsonFlags),
+            json_encode($optUrl, $jsonFlags),
+            json_encode($verUrl, $jsonFlags)
         ));
 
         return sprintf(
@@ -1031,17 +1292,21 @@ JS,
                     . '<th>' . htmlspecialchars($this->txt('dev_col_action'), ENT_QUOTES, 'UTF-8') . '</th>'
                     . '</tr></thead><tbody>';
 
+                $delActionUrl = $this->ctrl->getFormAction($this, 'deleteWebAuthnKey');
                 foreach ($creds as $c) {
-                    $this->ctrl->setParameter($this, 'wkey_id', (int) $c['id']);
-                    $delUrl = $this->ctrl->getLinkTarget($this, 'deleteWebAuthnKey');
-                    $this->ctrl->setParameter($this, 'wkey_id', null);
+                    $delBtn = ilTwoFactorAuthPlugin::renderPostActionButton(
+                        $delActionUrl,
+                        $this->txt('webauthn_delete_btn'),
+                        'btn btn-danger btn-xs',
+                        null,
+                        ['wkey_id' => (string) (int) $c['id']]
+                    );
 
                     $html .= sprintf(
-                        '<tr><td>%s</td><td>%s</td><td><a class="btn btn-danger btn-xs" href="%s">%s</a></td></tr>',
+                        '<tr><td>%s</td><td>%s</td><td>%s</td></tr>',
                         htmlspecialchars((string) $c['device_label'], ENT_QUOTES, 'UTF-8'),
                         date('Y-m-d H:i', (int) $c['created_at']),
-                        htmlspecialchars($delUrl, ENT_QUOTES, 'UTF-8'),
-                        htmlspecialchars($this->txt('webauthn_delete_btn'), ENT_QUOTES, 'UTF-8')
+                        $delBtn
                     );
                 }
                 $html .= '</tbody></table>';
@@ -1050,6 +1315,7 @@ JS,
 
         $optUrl = $this->ctrl->getLinkTarget($this, 'webauthnRegOptions', '', false, false);
         $verUrl = $this->ctrl->getLinkTarget($this, 'webauthnRegVerify', '', false, false);
+        $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_THROW_ON_ERROR;
 
         $html .= sprintf(
             '<p>%s</p>'
@@ -1069,6 +1335,7 @@ JS,
     var btn = document.getElementById('twofa-webauthn-reg-btn');
     var labelInput = document.getElementById('twofa-webauthn-label');
     var status = document.getElementById('twofa-webauthn-reg-status');
+    var csrfToken = %s;
     if (!btn || !window.PublicKeyCredential || !navigator.credentials) {
         if (btn) { btn.disabled = true; }
         return;
@@ -1090,7 +1357,11 @@ JS,
     btn.addEventListener('click', function () {
         btn.disabled = true;
         status.textContent = '';
-        fetch(%s, { method: 'POST', credentials: 'same-origin' })
+        fetch(%s, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-TwoFA-CSRF': csrfToken }
+        })
             .then(function (r) { return r.json(); })
             .then(function (res) {
                 if (!res.ok) { throw new Error(res.error || 'Error'); }
@@ -1109,7 +1380,10 @@ JS,
                 return fetch(%s, {
                     method: 'POST',
                     credentials: 'same-origin',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-TwoFA-CSRF': csrfToken
+                    },
                     body: JSON.stringify({
                         id: cred.id,
                         clientDataJSON: bufToB64url(cred.response.clientDataJSON),
@@ -1130,8 +1404,9 @@ JS,
     });
 })();
 JS,
-            json_encode($optUrl),
-            json_encode($verUrl)
+            json_encode(ilTwoFactorAuthPlugin::getCsrfToken(), $jsonFlags),
+            json_encode($optUrl, $jsonFlags),
+            json_encode($verUrl, $jsonFlags)
         ));
 
         return $html;
@@ -1179,6 +1454,14 @@ JS,
     {
         ilSession::set(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_UID, $userId);
         ilSession::set(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_SID, session_id());
+    }
+
+    private function isSessionVerified(int $userId): bool
+    {
+        $verifiedSid = (string) ilSession::get(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_SID);
+        return (int) ilSession::get(ilTwoFactorAuthUIHookGUI::SESSION_VERIFIED_UID) === $userId
+            && $verifiedSid !== ''
+            && hash_equals($verifiedSid, session_id());
     }
 
     private function txt(string $key): string

@@ -11,7 +11,6 @@ class ilTwoFactorAuthUIHookGUI extends ilUIHookPluginGUI
     public const SESSION_LOGIN_NOTIFIED_SID = 'twofa_login_notified_sid';
     public const SESSION_FAILED_NOTIFIED = 'twofa_failed_notified';
 
-
     public function modifyGUI($a_comp, $a_part, $a_par = []): void
     {
         global $DIC;
@@ -86,7 +85,6 @@ class ilTwoFactorAuthUIHookGUI extends ilUIHookPluginGUI
 
         $repo = ilTwoFactorAuthRepository::fromContainer($DIC);
 
-        // tryto clean
         try {
             $repo->cleanupIfDue();
         } catch (Throwable $e) {
@@ -113,6 +111,19 @@ class ilTwoFactorAuthUIHookGUI extends ilUIHookPluginGUI
             }
         }
 
+        $isAsync = $DIC->http()->wrapper()->query()->has('cmdMode')
+            && $DIC->http()->wrapper()->query()->retrieve('cmdMode', $DIC->refinery()->kindlyTo()->string()) === 'asynch';
+
+        if ($isAsync) {
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['error' => '2FA verification required'], JSON_THROW_ON_ERROR);
+            exit;
+        }
+
         if (empty(ilSession::get(self::SESSION_REDIRECT_TARGET))) {
             $safeTarget = $this->sanitizeLocalRedirect($DIC->http()->request()->getRequestTarget());
             if ($safeTarget !== null) {
@@ -131,6 +142,7 @@ class ilTwoFactorAuthUIHookGUI extends ilUIHookPluginGUI
     {
         $ctrl = $DIC->ctrl();
         $cmdClass = strtolower((string) $ctrl->getCmdClass());
+        $cmd = strtolower((string) $ctrl->getCmd());
         $baseClass = '';
         if ($DIC->http()->wrapper()->query()->has('baseClass')) {
             $baseClass = strtolower($DIC->http()->wrapper()->query()->retrieve(
@@ -143,13 +155,14 @@ class ilTwoFactorAuthUIHookGUI extends ilUIHookPluginGUI
             strtolower(ilTwoFactorAuthGUI::class),
             'illogoutgui',
             'ilauthlogoutbehaviourgui',
-            'ilstartupgui',
         ];
         if (in_array($cmdClass, $allowedClasses, true) || in_array($baseClass, $allowedClasses, true)) {
             return true;
         }
 
-        if (str_contains($cmdClass, 'logout') || str_contains($baseClass, 'logout')) {
+        if (($baseClass === 'ilstartupgui' || $cmdClass === 'ilstartupgui')
+            && in_array($cmd, ['dologout', 'showlogout'], true)
+        ) {
             return true;
         }
 
@@ -163,7 +176,7 @@ class ilTwoFactorAuthUIHookGUI extends ilUIHookPluginGUI
             return true;
         }
 
-        if ($DIC->http()->wrapper()->query()->has('target')) {
+        if ($script === 'goto.php' && $DIC->http()->wrapper()->query()->has('target')) {
             $target = strtolower($DIC->http()->wrapper()->query()->retrieve(
                 'target',
                 $DIC->refinery()->kindlyTo()->string()
@@ -175,7 +188,6 @@ class ilTwoFactorAuthUIHookGUI extends ilUIHookPluginGUI
 
         return false;
     }
-
 
     private function sanitizeLocalRedirect(string $target): ?string
     {

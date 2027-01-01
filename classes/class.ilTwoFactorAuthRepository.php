@@ -105,9 +105,35 @@ class ilTwoFactorAuthRepository
         return (bool) $this->settings->get('allow_webauthn', '1');
     }
 
+    public function isWebAuthnUserVerificationRequired(): bool
+    {
+        return (bool) $this->settings->get('webauthn_require_uv', '1');
+    }
+
     public function isEmailOtpAllowed(): bool
     {
         return (bool) $this->settings->get('allow_email_otp', '0');
+    }
+
+    /**
+     * @return int[]
+     */
+    public function getEmailOtpExcludedRoleIds(): array
+    {
+        $raw = (string) $this->settings->get('email_otp_excluded_roles', '');
+        return $raw === '' ? [] : array_values(array_filter(array_map('intval', explode(',', $raw))));
+    }
+
+    public function isEmailOtpAllowedForUser(int $userId): bool
+    {
+        if (!$this->isEmailOtpAllowed()) {
+            return false;
+        }
+        $excludedRoles = $this->getEmailOtpExcludedRoleIds();
+        if ($excludedRoles !== [] && count(array_intersect($excludedRoles, $this->rbacReview->assignedGlobalRoles($userId))) > 0) {
+            return false;
+        }
+        return true;
     }
 
     public function getMaxAttempts(): int
@@ -151,7 +177,9 @@ class ilTwoFactorAuthRepository
         array $whitelistedRoleIds,
         string $issuer,
         bool $allowWebAuthn,
+        bool $webauthnRequireUv,
         bool $allowEmailOtp,
+        array $emailOtpExcludedRoleIds,
         bool $sendSecurityEmails,
         bool $enableFileLogging,
         string $logFilePath,
@@ -172,7 +200,9 @@ class ilTwoFactorAuthRepository
         $this->settings->set('whitelist_roles', implode(',', array_map('intval', $whitelistedRoleIds)));
         $this->settings->set('issuer', trim($issuer) !== '' ? trim($issuer) : 'ILIAS LMS');
         $this->settings->set('allow_webauthn', $allowWebAuthn ? '1' : '0');
+        $this->settings->set('webauthn_require_uv', $webauthnRequireUv ? '1' : '0');
         $this->settings->set('allow_email_otp', $allowEmailOtp ? '1' : '0');
+        $this->settings->set('email_otp_excluded_roles', implode(',', array_map('intval', $emailOtpExcludedRoleIds)));
         $this->settings->set('send_security_emails', $sendSecurityEmails ? '1' : '0');
         $this->settings->set('enable_file_logging', $enableFileLogging ? '1' : '0');
         $this->settings->set('log_file_path', trim($logFilePath));
@@ -420,13 +450,14 @@ class ilTwoFactorAuthRepository
     {
         $rec = $this->getUserRecord($userId);
         $now = time();
+        $maxAttempts = $this->getMaxAttempts();
         $attempts = ((int) ($rec['failed_attempts'] ?? 0)) + 1;
         $lockedUntil = (int) ($rec['locked_until'] ?? 0);
         $justLockedOut = false;
 
-        if ($attempts >= $this->getMaxAttempts()) {
-            $lockedUntil = $now + $this->getLockoutSeconds();
-            $attempts = 0;
+        if ($attempts >= $maxAttempts) {
+            $exponent = min(4, $attempts - $maxAttempts);
+            $lockedUntil = $now + ($this->getLockoutSeconds() * (2 ** $exponent));
             $justLockedOut = true;
         }
 
@@ -675,7 +706,6 @@ class ilTwoFactorAuthRepository
         $now = time();
         $this->settings->set('last_cleanup', (string) $now);
 
-        // 1. Lejárt vagy árva megbízható eszközök + árva WebAuthn kulcsok
         $deletedDevices = (int) $this->db->manipulateF(
             'DELETE FROM ui_uihk_twofa_dev WHERE expires_at < %s',
             ['integer'],
@@ -692,21 +722,18 @@ class ilTwoFactorAuthRepository
             . ')'
         );
 
-        // 2. Régi felhasznált vagy árva helyreállító kódok
         $deletedCodes = (int) $this->db->manipulate(
             'DELETE FROM ui_uihk_twofa_rec WHERE used_at > 0 OR NOT EXISTS ('
             . 'SELECT 1 FROM usr_data u WHERE u.usr_id = ui_uihk_twofa_rec.usr_id'
             . ')'
         );
 
-        // 3. Árva felhasználói sorok
         $deletedUsers = (int) $this->db->manipulate(
             'DELETE FROM ui_uihk_twofa_usr WHERE NOT EXISTS ('
             . 'SELECT 1 FROM usr_data u WHERE u.usr_id = ui_uihk_twofa_usr.usr_id'
             . ')'
         );
 
-        // 4. Lejárt átmeneti adatok nullázása
         $clearedFields = 0;
         $clearedFields += (int) $this->db->manipulateF(
             'UPDATE ui_uihk_twofa_usr SET email_otp_hash = NULL, email_otp_expires = 0 '
@@ -733,7 +760,6 @@ class ilTwoFactorAuthRepository
             [$now]
         );
 
-        // 5. Teljesen üres sorok törlése
         $deletedUsers += (int) $this->db->manipulate(
             "DELETE FROM ui_uihk_twofa_usr "
             . "WHERE enabled = 0 "
@@ -844,6 +870,11 @@ class ilTwoFactorAuthRepository
 
     private function getOrCreateEncryptionKey(): string
     {
+        $envKey = getenv('ILIAS_TWOFA_ENC_KEY');
+        if (is_string($envKey) && strlen(trim($envKey)) >= 32) {
+            return trim($envKey);
+        }
+
         $key = (string) $this->settings->get('enc_key', '');
         if ($key === '') {
             $key = bin2hex(random_bytes(32));

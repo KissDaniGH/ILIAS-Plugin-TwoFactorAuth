@@ -29,14 +29,22 @@ class ilTwoFactorAuthWebAuthnService
 
     public function isSecureOrigin(): bool
     {
+        if (defined('ILIAS_HTTP_PATH') && str_starts_with(strtolower((string) ILIAS_HTTP_PATH), 'https://')) {
+            return true;
+        }
+
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443)
-            || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+            || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443);
         if ($https) {
             return true;
         }
-        $host = $this->getRpId();
-        return in_array($host, ['localhost', '127.0.0.1'], true);
+
+        try {
+            $host = $this->getRpId();
+            return in_array($host, ['localhost', '127.0.0.1'], true);
+        } catch (Throwable $e) {
+            return false;
+        }
     }
 
     /**
@@ -55,6 +63,17 @@ class ilTwoFactorAuthWebAuthnService
             $rows[] = $row;
         }
         return $rows;
+    }
+
+    public function getCredentialLabel(int $userId, int $credDbId): string
+    {
+        $res = $this->db->queryF(
+            'SELECT device_label FROM ui_uihk_twofa_webauthn WHERE id = %s AND usr_id = %s',
+            ['integer', 'integer'],
+            [$credDbId, $userId]
+        );
+        $row = $this->db->fetchAssoc($res);
+        return is_array($row) ? (string) ($row['device_label'] ?? '') : '';
     }
 
     public function countCredentialsForUser(int $userId): int
@@ -103,13 +122,14 @@ class ilTwoFactorAuthWebAuthnService
             }
         }
 
+        $requireUv = $this->repo->isWebAuthnUserVerificationRequired();
         $args = $webauthn->getCreateArgs(
             pack('N', $userId),
             $user->getLogin(),
             $displayName,
             60,
             false,
-            'preferred',
+            $requireUv ? 'required' : 'preferred',
             null,
             $excludeIds
         );
@@ -118,7 +138,7 @@ class ilTwoFactorAuthWebAuthnService
         return $args;
     }
 
-    public function finishRegistration(int $userId, array $payload, string $deviceLabel = ''): void
+    public function finishRegistration(int $userId, array $payload, string $deviceLabel = ''): string
     {
         $challengeHex = (string) ilSession::get(self::SESSION_REG_CHALLENGE);
         ilSession::clear(self::SESSION_REG_CHALLENGE);
@@ -128,13 +148,14 @@ class ilTwoFactorAuthWebAuthnService
 
         $clientDataJSON = $this->base64UrlDecode((string) ($payload['clientDataJSON'] ?? ''));
         $attestationObject = $this->base64UrlDecode((string) ($payload['attestationObject'] ?? ''));
+        $requireUv = $this->repo->isWebAuthnUserVerificationRequired();
 
         $webauthn = $this->createServer();
         $data = $webauthn->processCreate(
             $clientDataJSON,
             $attestationObject,
             hex2bin($challengeHex),
-            false,
+            $requireUv,
             true,
             false,
             false
@@ -142,7 +163,7 @@ class ilTwoFactorAuthWebAuthnService
 
         $rawCredId = (string) $data->credentialId;
         $credHash = hash('sha256', $rawCredId);
-        $label = trim(substr($deviceLabel, 0, 100));
+        $label = trim(mb_substr($deviceLabel, 0, 100, 'UTF-8'));
         if ($label === '') {
             $label = 'Biometria / Passkey (' . date('Y-m-d') . ')';
         }
@@ -159,6 +180,8 @@ class ilTwoFactorAuthWebAuthnService
             'created_at' => ['integer', time()],
             'last_used_at' => ['integer', 0],
         ]);
+
+        return $label;
     }
 
     public function createAuthenticationOptions(int $userId): stdClass
@@ -175,7 +198,17 @@ class ilTwoFactorAuthWebAuthnService
             throw new RuntimeException('No WebAuthn credentials registered.');
         }
 
-        $args = $webauthn->getGetArgs($credIds, 60);
+        $requireUv = $this->repo->isWebAuthnUserVerificationRequired();
+        $args = $webauthn->getGetArgs(
+            $credIds,
+            60,
+            true,
+            true,
+            true,
+            true,
+            true,
+            $requireUv ? 'required' : 'preferred'
+        );
         ilSession::set(self::SESSION_AUTH_CHALLENGE, bin2hex($webauthn->getChallenge()->getBinaryString()));
         return $args;
     }
@@ -204,6 +237,7 @@ class ilTwoFactorAuthWebAuthnService
         $clientDataJSON = $this->base64UrlDecode((string) ($payload['clientDataJSON'] ?? ''));
         $authenticatorData = $this->base64UrlDecode((string) ($payload['authenticatorData'] ?? ''));
         $signature = $this->base64UrlDecode((string) ($payload['signature'] ?? ''));
+        $requireUv = $this->repo->isWebAuthnUserVerificationRequired();
 
         $webauthn = $this->createServer();
         $ok = $webauthn->processGet(
@@ -213,7 +247,7 @@ class ilTwoFactorAuthWebAuthnService
             (string) $row['public_key'],
             hex2bin($challengeHex),
             (int) $row['sign_count'],
-            false,
+            $requireUv,
             true
         );
 
@@ -248,7 +282,7 @@ class ilTwoFactorAuthWebAuthnService
                 return strtolower($host);
             }
         }
-        return strtolower(explode(':', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost'))[0]);
+        throw new RuntimeException('ILIAS_HTTP_PATH is not configured with a valid host for WebAuthn.');
     }
 
     private function base64UrlDecode(string $data): string
